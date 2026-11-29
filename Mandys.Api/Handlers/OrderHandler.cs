@@ -21,6 +21,7 @@ public class OrderHandler : ICarterModule
 
         branchOrderRoutes.MapPost("", CreateBranchOrder)
             .RequireAuthorization(policy => policy.RequireRole(
+                Roles.Administrator,
                 Roles.Customer));
 
         branchOrderRoutes.MapGet("", GetBranchOrders)
