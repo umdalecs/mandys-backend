@@ -76,7 +76,7 @@ services:
         image: mandys-backend
         build:
             context: .
-            dockerfile: docker/Dockerfile
+            dockerfile: ./Dockerfile
             target: final
         ports:
             - ${API_PORT:-8080}:8080

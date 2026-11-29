@@ -23,7 +23,7 @@ public class DrawerHandler : ICarterModule
         ownDrawerRoutes.MapGet("/transactions", GetOwnDrawerTransactions);
 
         var branchDrawerRoutes = app.MapGroup("/branches/{branchId:int}")
-            .WithTags("DrawerTransactions")
+            .WithTags("Drawer")
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
                 Roles.OpChief,
@@ -35,7 +35,7 @@ public class DrawerHandler : ICarterModule
         branchDrawerRoutes.MapGet("/drawer-transactions", GetBranchDrawerTransactions);
 
         var branchReconciliationRoutes = app.MapGroup("/branches/{branchId:int}")
-            .WithTags("DrawerTransactions")
+            .WithTags("Drawer")
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
                 Roles.BranchChief));
