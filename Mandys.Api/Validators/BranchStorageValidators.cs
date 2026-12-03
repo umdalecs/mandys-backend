@@ -83,16 +83,19 @@ public class CreateStorageInRequestValidator : AbstractValidator<CreateStorageIn
     public CreateStorageInRequestValidator(IProductRepository products)
     {
         RuleFor(x => x.Folio)
+            .NotNull()
             .NotEmpty()
             .MaximumLength(50)
             .WithMessage("El folio es obligatorio y no puede superar los 50 caracteres.");
 
         RuleFor(x => x.SupplierName)
+            .NotNull()
             .NotEmpty()
             .MaximumLength(150)
             .WithMessage("El nombre del proveedor es obligatorio y no puede superar los 150 caracteres.");
 
         RuleFor(x => x.Products)
+            .NotNull()
             .NotEmpty()
             .WithMessage("El movimiento debe incluir al menos un producto.");
 
