@@ -79,6 +79,44 @@ public sealed class ApiClient : IDisposable
         }
     }
 
+    public async Task<TResponse> PutImageAsync<TResponse>(
+        string path,
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(filePath))
+        {
+            throw new ApiException($"Image file not found: '{filePath}'.");
+        }
+
+        var contentType = Path.GetExtension(filePath).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => throw new ApiException($"Unsupported image extension for '{filePath}'.")
+        };
+
+        await using var stream = File.OpenRead(filePath);
+        using var fileContent = new StreamContent(stream);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+        using var form = new MultipartFormDataContent();
+        form.Add(fileContent, "file", Path.GetFileName(filePath));
+
+        var url = $"{_baseUrl}{path}";
+        using var response = await _httpClient.PutAsync(url, form, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var text = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new ApiException($"PUT {path} -> {(int)response.StatusCode}: {text}");
+        }
+
+        return await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken)
+            ?? throw new ApiException($"PUT {path} returned an empty response body.");
+    }
+
     public async Task<IReadOnlyList<TItem>> ListAllAsync<TItem>(
         string path,
         CancellationToken cancellationToken = default)

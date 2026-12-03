@@ -608,4 +608,55 @@ public static class SeedData
                 )
             ]
         };
+
+    // Images for sellable products (IsSupply = false, seed IDs 76..90)
+    public static readonly IReadOnlyDictionary<int, string> ProductImages =
+        new Dictionary<int, string>
+        {
+            [76] = "Assets/products/76-refresco-cola.jpg",
+            [77] = "Assets/products/77-refresco-naranja.jpg",
+            [78] = "Assets/products/78-limonada-natural.jpg",
+            [79] = "Assets/products/79-te-helado-durazno.jpg",
+            [80] = "Assets/products/80-jugo-naranja.jpg",
+            [81] = "Assets/products/81-agua-natural.jpg",
+            [82] = "Assets/products/82-malteada-vainilla.jpg",
+            [83] = "Assets/products/83-malteada-chocolate.jpg",
+            [84] = "Assets/products/84-cafe-americano.jpg",
+            [85] = "Assets/products/85-capuchino.jpg",
+            [86] = "Assets/products/86-papas-francesa.jpg",
+            [87] = "Assets/products/87-aros-cebolla.jpg",
+            [88] = "Assets/products/88-nachos-queso.jpg",
+            [89] = "Assets/products/89-flan-napolitano.jpg",
+            [90] = "Assets/products/90-pastel-chocolate.jpg"
+        };
+
+    public static readonly IReadOnlyDictionary<int, string> DishImages =
+        new Dictionary<int, string>
+        {
+            [1] = "Assets/dishes/01-hamburguesa-clasica.jpg",
+            [2] = "Assets/dishes/02-hamburguesa-doble-tocino.jpg",
+            [3] = "Assets/dishes/03-hamburguesa-crispy-pollo.jpg",
+            [4] = "Assets/dishes/04-tacos-arrachera.jpg",
+            [5] = "Assets/dishes/05-tacos-bistec.jpg",
+            [6] = "Assets/dishes/06-burrito-norteno.jpg",
+            [7] = "Assets/dishes/07-quesadillas-pollo.jpg",
+            [8] = "Assets/dishes/08-ensalada-cesar-pollo.jpg",
+            [9] = "Assets/dishes/09-churros-cajeta.jpg",
+            [10] = "Assets/dishes/10-sopa-tortilla.jpg"
+        };
+
+    public static readonly IReadOnlyDictionary<int, string> ComboImages =
+        new Dictionary<int, string>
+        {
+            [1] = "Assets/combos/01-combo-hamburguesa-clasica.jpg",
+            [2] = "Assets/combos/02-combo-hamburguesa-doble.jpg",
+            [3] = "Assets/combos/03-combo-hamburguesa-pollo.jpg",
+            [4] = "Assets/combos/04-combo-tacos-arrachera.jpg",
+            [5] = "Assets/combos/05-combo-tacos-bistec.jpg",
+            [6] = "Assets/combos/06-combo-burrito-norteno.jpg",
+            [7] = "Assets/combos/07-combo-quesadillas.jpg",
+            [8] = "Assets/combos/08-combo-ensalada-cesar.jpg",
+            [9] = "Assets/combos/09-combo-postre-cafe.jpg",
+            [10] = "Assets/combos/10-combo-familiar.jpg"
+        };
 }

@@ -7,6 +7,7 @@ public sealed class SeedContext
     public Dictionary<int, int> Branches { get; set; } = [];
     public Dictionary<int, int> Products { get; set; } = [];
     public Dictionary<int, int> Dishes { get; set; } = [];
+    public Dictionary<int, int> Combos { get; set; } = [];
 }
 
 public static class Seeders
@@ -169,7 +170,113 @@ public static class Seeders
             createdIds.Add(createdCombo.Id);
         }
 
+        ctx.Combos = MapComboIds(existing);
         Summary("combos", createdIds, skippedIds);
+    }
+
+    public static async Task SeedProductImagesAsync(
+        ApiClient api,
+        SeedContext ctx,
+        CancellationToken cancellationToken = default)
+    {
+        ApiClient.Log("[product-images] Uploading images for sellable products...");
+        var existingRows = await api.ListAllAsync<ProductResponse>("/products", cancellationToken);
+        var hasImageById = existingRows.ToDictionary(p => p.Id, p => !string.IsNullOrWhiteSpace(p.ImageUrl));
+        var uploadedIds = new List<int>();
+        var skippedIds = new List<int>();
+
+        foreach (var (seedId, relativePath) in SeedData.ProductImages)
+        {
+            var liveId = ResolveId(ctx.Products, seedId, "product");
+            if (hasImageById.TryGetValue(liveId, out var hasImage) && hasImage)
+            {
+                skippedIds.Add(liveId);
+                continue;
+            }
+
+            var fullPath = ResolveAssetPath(relativePath);
+            if (!File.Exists(fullPath))
+            {
+                ApiClient.Log($"[product-images] Skipping product {liveId}: asset not found at '{relativePath}'.");
+                skippedIds.Add(liveId);
+                continue;
+            }
+
+            await api.PutImageAsync<ProductResponse>($"/products/{liveId}/image", fullPath, cancellationToken);
+            uploadedIds.Add(liveId);
+        }
+
+        Summary("product-images", uploadedIds, skippedIds);
+    }
+
+    public static async Task SeedDishImagesAsync(
+        ApiClient api,
+        SeedContext ctx,
+        CancellationToken cancellationToken = default)
+    {
+        ApiClient.Log("[dish-images] Uploading images for dishes...");
+        var existingRows = await api.ListAllAsync<DishResponse>("/dishes", cancellationToken);
+        var hasImageById = existingRows.ToDictionary(d => d.Id, d => !string.IsNullOrWhiteSpace(d.ImageUrl));
+        var uploadedIds = new List<int>();
+        var skippedIds = new List<int>();
+
+        foreach (var (seedId, relativePath) in SeedData.DishImages)
+        {
+            var liveId = ResolveId(ctx.Dishes, seedId, "dish");
+            if (hasImageById.TryGetValue(liveId, out var hasImage) && hasImage)
+            {
+                skippedIds.Add(liveId);
+                continue;
+            }
+
+            var fullPath = ResolveAssetPath(relativePath);
+            if (!File.Exists(fullPath))
+            {
+                ApiClient.Log($"[dish-images] Skipping dish {liveId}: asset not found at '{relativePath}'.");
+                skippedIds.Add(liveId);
+                continue;
+            }
+
+            await api.PutImageAsync<DishResponse>($"/dishes/{liveId}/image", fullPath, cancellationToken);
+            uploadedIds.Add(liveId);
+        }
+
+        Summary("dish-images", uploadedIds, skippedIds);
+    }
+
+    public static async Task SeedComboImagesAsync(
+        ApiClient api,
+        SeedContext ctx,
+        CancellationToken cancellationToken = default)
+    {
+        ApiClient.Log("[combo-images] Uploading images for combos...");
+        var existingRows = await api.ListAllAsync<ComboResponse>("/combos", cancellationToken);
+        var hasImageById = existingRows.ToDictionary(c => c.Id, c => !string.IsNullOrWhiteSpace(c.ImageUrl));
+        var uploadedIds = new List<int>();
+        var skippedIds = new List<int>();
+
+        foreach (var (seedId, relativePath) in SeedData.ComboImages)
+        {
+            var liveId = ResolveId(ctx.Combos, seedId, "combo");
+            if (hasImageById.TryGetValue(liveId, out var hasImage) && hasImage)
+            {
+                skippedIds.Add(liveId);
+                continue;
+            }
+
+            var fullPath = ResolveAssetPath(relativePath);
+            if (!File.Exists(fullPath))
+            {
+                ApiClient.Log($"[combo-images] Skipping combo {liveId}: asset not found at '{relativePath}'.");
+                skippedIds.Add(liveId);
+                continue;
+            }
+
+            await api.PutImageAsync<ComboResponse>($"/combos/{liveId}/image", fullPath, cancellationToken);
+            uploadedIds.Add(liveId);
+        }
+
+        Summary("combo-images", uploadedIds, skippedIds);
     }
 
     public static async Task SeedStorageMovementsAsync(
@@ -309,6 +416,26 @@ public static class Seeders
 
         return map;
     }
+
+    private static Dictionary<int, int> MapComboIds(IReadOnlyDictionary<string, int> liveIdsByName)
+    {
+        var map = new Dictionary<int, int>();
+        for (var i = 0; i < SeedData.Combos.Count; i++)
+        {
+            var row = SeedData.Combos[i];
+            if (!liveIdsByName.TryGetValue(row.Name, out var liveId))
+            {
+                throw new ApiException($"Missing combo '{row.Name}' in API response.");
+            }
+
+            map[i + 1] = liveId;
+        }
+
+        return map;
+    }
+
+    private static string ResolveAssetPath(string relativePath) =>
+        Path.Combine(AppContext.BaseDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
     private static int ResolveId(IReadOnlyDictionary<int, int> map, int seedId, string entityName)
     {

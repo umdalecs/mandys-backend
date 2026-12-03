@@ -28,6 +28,9 @@ try
     await Seeders.SeedStorageMovementsAsync(api, ctx);
     await Seeders.SeedDishesAsync(api, ctx);
     await Seeders.SeedCombosAsync(api, ctx);
+    await Seeders.SeedProductImagesAsync(api, ctx);
+    await Seeders.SeedDishImagesAsync(api, ctx);
+    await Seeders.SeedComboImagesAsync(api, ctx);
 
     ApiClient.Log("Seeding completed successfully.");
 }

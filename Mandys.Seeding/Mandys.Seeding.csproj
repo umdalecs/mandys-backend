@@ -8,4 +8,8 @@
         <ProjectReference Include="..\Mandys.Application\Mandys.Application.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>

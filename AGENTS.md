@@ -231,3 +231,45 @@ Follow this exact order (replace `X` with entity name):
 | Isopoh.Cryptography.Argon2 | Password hashing |
 | System.IdentityModel.Tokens.Jwt | JWT token generation/validation |
 | Scalar.AspNetCore | OpenAPI docs UI (dev only) |
+
+## Seed Images Generation Prompt
+
+Use this exact prompt style with the `image-generator` subagent to generate or regenerate catalog images in `Mandys.Seeding/Assets/` matching the studio photos already generated:
+
+```text
+Clean studio fast-food menu product photography on a PURE SOLID WHITE background (#FFFFFF).
+Centered, square 1:1 composition, bright even studio lighting, subtle soft natural contact shadow directly underneath only.
+STRICTLY NO unnecessary decorations, NO scattered garnishes around the item, NO props, NO napkins, NO cutlery, NO tables, NO text, NO logos, NO brand names, NO watermarks.
+Item: <ITEM_DESCRIPTION>
+```
+
+### Pending AI Regeneration List (21 images)
+
+When image generation quota resets, regenerate these 21 images (currently filled with normalized Wikimedia/composed assets) and overwrite the corresponding `.jpg` files in `Mandys.Seeding/Assets/`:
+
+**Products (`Mandys.Seeding/Assets/products/`)**
+- `80-jugo-naranja.jpg` — A single clear glass filled with fresh bright orange juice, clean minimal presentation on pure white background.
+- `84-cafe-americano.jpg` — A single plain white ceramic mug filled with hot black Americano coffee, no branding or text, on pure white background.
+- `85-capuchino.jpg` — A single plain white ceramic cup of cappuccino with smooth microfoam on top, no branding or text, on pure white background.
+- `89-flan-napolitano.jpg` — A single classic Mexican caramel flan (flan napolitano) on a plain white small plate, no extra garnishes, on pure white background.
+- `90-pastel-chocolate.jpg` — A single neat slice of rich layered chocolate cake on a plain white small plate, no extra garnishes, on pure white background.
+
+**Dishes (`Mandys.Seeding/Assets/dishes/`)**
+- `02-hamburguesa-doble-tocino.jpg` — A single double beef patty bacon cheeseburger on a brioche bun with melted cheddar and mozzarella cheese, crispy smoked bacon strips, tomato, and BBQ sauce, centered on pure white background.
+- `03-hamburguesa-crispy-pollo.jpg` — A single crispy breaded chicken burger on a potato bun with melted cheddar cheese, romaine lettuce, cucumber slices, and chipotle mayo, centered on pure white background.
+- `04-tacos-arrachera.jpg` — Three grilled flank steak (arrachera) tacos on corn tortillas topped neatly with avocado slices, cilantro, and red onion on a plain white plate, centered on pure white background.
+- `05-tacos-bistec.jpg` — Three grilled beef steak (bistec) tacos on corn tortillas topped neatly with grilled spring onions and fresh cilantro on a plain white plate, centered on pure white background.
+- `07-quesadillas-pollo.jpg` — Two golden grilled flour tortilla chicken quesadillas cut cleanly in halves with melted cheese and strips of chicken and bell pepper visible, on a plain white plate, centered on pure white background.
+- `08-ensalada-cesar-pollo.jpg` — A plain white bowl of fresh chicken Caesar salad with romaine lettuce, grilled sliced chicken breast, parmesan cheese, and croutons, centered on pure white background.
+- `09-churros-cajeta.jpg` — A neat serving of golden sugar-coated churros with a drizzle of caramel cajeta on a plain white plate, centered on pure white background.
+- `10-sopa-tortilla.jpg` — A plain white bowl of traditional Mexican tortilla soup with rich tomato broth, crispy tortilla strips, melted cheese, diced avocado, and a small swirl of sour cream, centered on pure white background.
+
+**Combos (`Mandys.Seeding/Assets/combos/`)**
+- `02-combo-hamburguesa-doble.jpg` — A neat fast-food combo showing 1 double bacon cheeseburger on brioche bun, 1 plain carton of golden french fries, and 1 clear cup of cold orange soda with ice arranged cleanly together on pure white background.
+- `03-combo-hamburguesa-pollo.jpg` — A neat fast-food combo showing 1 crispy chicken burger, 1 plain carton of golden french fries, and 1 clear cup of fresh lemonade with ice arranged cleanly together on pure white background.
+- `04-combo-tacos-arrachera.jpg` — A neat fast-food combo showing 1 plate of 3 arrachera steak tacos, 1 tray of nachos with melted cheese, and 1 clear cup of cold cola soda with ice arranged cleanly together on pure white background.
+- `05-combo-tacos-bistec.jpg` — A neat fast-food combo showing 1 plate of 3 grilled beef bistec tacos and 1 clear cup of cold orange soda with ice arranged cleanly together on pure white background.
+- `07-combo-quesadillas.jpg` — A neat fast-food combo showing 1 plate of 2 grilled chicken quesadillas and 1 clear glass of fresh orange juice arranged cleanly together on pure white background.
+- `08-combo-ensalada-cesar.jpg` — A neat fast-food combo showing 1 white bowl of chicken Caesar salad and 1 unbranded clear bottle of natural water arranged cleanly together on pure white background.
+- `09-combo-postre-cafe.jpg` — A neat cafe dessert combo showing 1 plate of churros with cajeta, 1 white cup of cappuccino, and 1 slice of chocolate cake on a small white plate arranged cleanly together on pure white background.
+- `10-combo-familiar.jpg` — A neat family fast-food combo showing 2 classic beef cheeseburgers, 2 crispy chicken burgers, 2 plain cartons of golden french fries, and 4 clear cups of cold cola soda with ice arranged cleanly together on pure white background.
