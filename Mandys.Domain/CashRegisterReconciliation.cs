@@ -1,6 +1,6 @@
 namespace Mandys.Domain;
 
-public static class DrawerReconciliationStatuses
+public static class CashRegisterReconciliationStatuses
 {
     public const string Matched = "matched";
     public const string Pending = "pending";
@@ -21,7 +21,7 @@ public static class DrawerReconciliationStatuses
         status.Trim().ToLowerInvariant();
 }
 
-public class DrawerReconciliation
+public class CashRegisterReconciliation
 {
     public int Id { get; private set; }
     public Branch Branch { get; private set; }
@@ -39,7 +39,7 @@ public class DrawerReconciliation
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
-    public DrawerReconciliation(
+    public CashRegisterReconciliation(
         int id,
         Branch branch,
         User user,
@@ -64,7 +64,7 @@ public class DrawerReconciliation
 
         if (branch.WarehouseOnly)
         {
-            throw new ArgumentException("Warehouse-only branches do not have cash drawers.", nameof(branch));
+            throw new ArgumentException("Warehouse-only branches do not have cash registers.", nameof(branch));
         }
 
         if (user.ID <= 0)
@@ -92,17 +92,17 @@ public class DrawerReconciliation
         if (string.IsNullOrWhiteSpace(status))
         {
             normalizedStatus = hasDiscrepancy
-                ? DrawerReconciliationStatuses.Pending
-                : DrawerReconciliationStatuses.Matched;
+                ? CashRegisterReconciliationStatuses.Pending
+                : CashRegisterReconciliationStatuses.Matched;
         }
         else
         {
-            if (!DrawerReconciliationStatuses.IsValid(status))
+            if (!CashRegisterReconciliationStatuses.IsValid(status))
             {
-                throw new ArgumentException($"Invalid drawer reconciliation status '{status}'.", nameof(status));
+                throw new ArgumentException($"Invalid cash register reconciliation status '{status}'.", nameof(status));
             }
 
-            normalizedStatus = DrawerReconciliationStatuses.Normalize(status);
+            normalizedStatus = CashRegisterReconciliationStatuses.Normalize(status);
         }
 
         if (resolvedByUserId.HasValue && resolvedByUserId.Value <= 0)
@@ -136,12 +136,12 @@ public class DrawerReconciliation
     {
         if (!HasDiscrepancy)
         {
-            throw new InvalidOperationException("Cannot reconcile a drawer reconciliation without discrepancies.");
+            throw new InvalidOperationException("Cannot reconcile a cash register reconciliation without discrepancies.");
         }
 
-        if (!string.Equals(Status, DrawerReconciliationStatuses.Pending, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(Status, CashRegisterReconciliationStatuses.Pending, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("Drawer reconciliation has already been reconciled.");
+            throw new InvalidOperationException("Cash register reconciliation has already been reconciled.");
         }
 
         if (string.IsNullOrWhiteSpace(reason))
@@ -157,6 +157,6 @@ public class DrawerReconciliation
         Reason = reason.Trim();
         ResolvedByUserId = resolvedByUserId;
         ResolvedAt = DateTime.UtcNow;
-        Status = DrawerReconciliationStatuses.Reconciled;
+        Status = CashRegisterReconciliationStatuses.Reconciled;
     }
 }

@@ -1,6 +1,6 @@
 namespace Mandys.Domain;
 
-public static class DrawerTransactionTypes
+public static class CashRegisterTransactionTypes
 {
     public const string Sale = "sale";
     public const string Opening = "opening";
@@ -27,7 +27,7 @@ public static class DrawerTransactionTypes
         type.Trim().ToLowerInvariant();
 }
 
-public class DrawerTransaction
+public class CashRegisterTransaction
 {
     public int Id { get; private set; }
     public Branch Branch { get; private set; }
@@ -41,7 +41,7 @@ public class DrawerTransaction
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
-    public DrawerTransaction(
+    public CashRegisterTransaction(
         int id,
         Branch branch,
         User user,
@@ -64,7 +64,7 @@ public class DrawerTransaction
 
         if (branch.WarehouseOnly)
         {
-            throw new ArgumentException("Warehouse-only branches do not have cash drawers.", nameof(branch));
+            throw new ArgumentException("Warehouse-only branches do not have cash registers.", nameof(branch));
         }
 
         if (user.ID <= 0)
@@ -77,32 +77,32 @@ public class DrawerTransaction
             throw new ArgumentException("Order id must be positive when provided.", nameof(orderId));
         }
 
-        if (!DrawerTransactionTypes.IsValid(type))
+        if (!CashRegisterTransactionTypes.IsValid(type))
         {
-            throw new ArgumentException($"Invalid drawer transaction type '{type}'.", nameof(type));
+            throw new ArgumentException($"Invalid cash register transaction type '{type}'.", nameof(type));
         }
 
-        var normalizedType = DrawerTransactionTypes.Normalize(type);
+        var normalizedType = CashRegisterTransactionTypes.Normalize(type);
         var normalizedAmount = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
         decimal? normalizedAmountPaid = null;
         decimal? normalizedChangeAmount = null;
 
         switch (normalizedType)
         {
-            case DrawerTransactionTypes.Sale:
+            case CashRegisterTransactionTypes.Sale:
                 if (normalizedAmount < 0)
                 {
-                    throw new ArgumentException("Sale drawer transaction amount cannot be negative.", nameof(amount));
+                    throw new ArgumentException("Sale cash register transaction amount cannot be negative.", nameof(amount));
                 }
 
                 if (!amountPaid.HasValue)
                 {
-                    throw new ArgumentException("AmountPaid is required for sale drawer transactions.", nameof(amountPaid));
+                    throw new ArgumentException("AmountPaid is required for sale cash register transactions.", nameof(amountPaid));
                 }
 
                 if (!changeAmount.HasValue)
                 {
-                    throw new ArgumentException("ChangeAmount is required for sale drawer transactions.", nameof(changeAmount));
+                    throw new ArgumentException("ChangeAmount is required for sale cash register transactions.", nameof(changeAmount));
                 }
 
                 normalizedAmountPaid = Math.Round(amountPaid.Value, 2, MidpointRounding.AwayFromZero);
@@ -120,47 +120,47 @@ public class DrawerTransaction
 
                 if (Math.Round(normalizedAmountPaid.Value - normalizedChangeAmount.Value, 2, MidpointRounding.AwayFromZero) != normalizedAmount)
                 {
-                    throw new ArgumentException("Amount must equal AmountPaid minus ChangeAmount for sale drawer transactions.", nameof(amount));
+                    throw new ArgumentException("Amount must equal AmountPaid minus ChangeAmount for sale cash register transactions.", nameof(amount));
                 }
 
                 break;
 
-            case DrawerTransactionTypes.Opening:
+            case CashRegisterTransactionTypes.Opening:
                 if (normalizedAmount < 0)
                 {
-                    throw new ArgumentException("Opening drawer transaction amount cannot be negative.", nameof(amount));
+                    throw new ArgumentException("Opening cash register transaction amount cannot be negative.", nameof(amount));
                 }
 
                 break;
 
-            case DrawerTransactionTypes.Deposit:
+            case CashRegisterTransactionTypes.Deposit:
                 if (normalizedAmount <= 0)
                 {
-                    throw new ArgumentException("Deposit drawer transaction amount must be positive.", nameof(amount));
+                    throw new ArgumentException("Deposit cash register transaction amount must be positive.", nameof(amount));
                 }
 
                 break;
 
-            case DrawerTransactionTypes.Withdrawal:
+            case CashRegisterTransactionTypes.Withdrawal:
                 if (normalizedAmount >= 0)
                 {
-                    throw new ArgumentException("Withdrawal drawer transaction amount must be negative.", nameof(amount));
+                    throw new ArgumentException("Withdrawal cash register transaction amount must be negative.", nameof(amount));
                 }
 
                 break;
 
-            case DrawerTransactionTypes.Closing:
+            case CashRegisterTransactionTypes.Closing:
                 if (normalizedAmount > 0)
                 {
-                    throw new ArgumentException("Closing drawer transaction amount cannot be positive.", nameof(amount));
+                    throw new ArgumentException("Closing cash register transaction amount cannot be positive.", nameof(amount));
                 }
 
                 break;
 
-            case DrawerTransactionTypes.Adjustment:
+            case CashRegisterTransactionTypes.Adjustment:
                 if (normalizedAmount == 0)
                 {
-                    throw new ArgumentException("Adjustment drawer transaction amount cannot be zero.", nameof(amount));
+                    throw new ArgumentException("Adjustment cash register transaction amount cannot be zero.", nameof(amount));
                 }
 
                 break;

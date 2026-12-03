@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Mandys.Infrastructure.Persistence.Records;
 
-public class DrawerReconciliationRecord : Record
+public class CashRegisterReconciliationRecord : Record
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
@@ -46,5 +46,5 @@ public class DrawerReconciliationRecord : Record
     public DateTime? ResolvedAt { get; set; }
 
     public int? AdjustmentTransactionId { get; set; }
-    public DrawerTransactionRecord? AdjustmentTransaction { get; set; }
+    public CashRegisterTransactionRecord? AdjustmentTransaction { get; set; }
 }

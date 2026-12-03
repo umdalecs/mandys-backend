@@ -3,9 +3,9 @@ using Mandys.Infrastructure.Persistence.Records;
 
 namespace Mandys.Infrastructure.Persistence.Mappers;
 
-internal static class DrawerReconciliationMapper
+internal static class CashRegisterReconciliationMapper
 {
-    internal static DrawerReconciliation ToDomain(this DrawerReconciliationRecord record) =>
+    internal static CashRegisterReconciliation ToDomain(this CashRegisterReconciliationRecord record) =>
         new(
             record.Id,
             record.Branch.ToDomain(),
@@ -21,7 +21,7 @@ internal static class DrawerReconciliationMapper
             record.CreatedAt,
             record.UpdatedAt);
 
-    internal static DrawerReconciliationRecord ToRecord(this DrawerReconciliation reconciliation) =>
+    internal static CashRegisterReconciliationRecord ToRecord(this CashRegisterReconciliation reconciliation) =>
         new()
         {
             BranchId = reconciliation.Branch.Id,

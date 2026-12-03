@@ -1,0 +1,198 @@
+using Mandys.Application.DTOs;
+using Mandys.Application.Services.Interfaces;
+using Mandys.Domain;
+
+namespace Mandys.Application.Services.Implementations;
+
+public class CashRegisterService(
+    ICashRegisterReconciliationRepository cashRegisterReconciliations,
+    IBranchRepository branches,
+    IUserRepository users) : ICashRegisterService
+{
+    public async Task<IReadOnlyList<CashRegisterResponse>> GetBranchCashRegistersAsync(
+        int branchId,
+        string requesterRole,
+        int? requesterBranchId)
+    {
+        EnsureBranchAccess(branchId, requesterRole, requesterBranchId);
+
+        var branch = await branches.GetByIdAsync(branchId);
+        if (branch is null)
+        {
+            throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
+        }
+
+        if (branch.WarehouseOnly)
+        {
+            throw ServiceException.BadRequest(
+                $"La sucursal '{branch.Name}' es solo de almacén y no tiene cajas registradoras.");
+        }
+
+        var cashiers = await users.GetByBranchAndRoleAsync(branchId, Roles.Cashier);
+        return cashiers
+            .Select(u => new CashRegisterResponse(u.ID, CashRegisterDtoMapper.FormatFullName(u)))
+            .ToList();
+    }
+
+    public async Task<CashRegisterReconciliationResponse> CreateReconciliationAsync(
+        int branchId,
+        int userId,
+        CreateCashRegisterReconciliationRequest request,
+        int requesterId,
+        string requesterRole,
+        int? requesterBranchId)
+    {
+        EnsureReconciliationAccess(branchId, requesterRole, requesterBranchId);
+
+        var branch = await branches.GetByIdAsync(branchId);
+        if (branch is null)
+        {
+            throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
+        }
+
+        if (branch.WarehouseOnly)
+        {
+            throw ServiceException.BadRequest(
+                $"La sucursal '{branch.Name}' es solo de almacén y no tiene cajas registradoras.");
+        }
+
+        var user = await users.GetByIdAsync(userId);
+        if (user is null)
+        {
+            throw ServiceException.NotFound($"No se encontró el usuario con ID '{userId}'.");
+        }
+
+        if (!string.Equals(user.Role, Roles.Cashier, StringComparison.OrdinalIgnoreCase))
+        {
+            throw ServiceException.BadRequest($"El usuario con ID '{userId}' no tiene rol de cajero.");
+        }
+
+        if (user.BranchId != branchId)
+        {
+            throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
+        }
+
+        var expectedBalance = await cashRegisterReconciliations.GetBalanceAsync(branchId, userId);
+
+        var reconciliation = new CashRegisterReconciliation(
+            id: 0,
+            branch: branch,
+            user: user,
+            performedByUserId: requesterId,
+            expectedAmount: expectedBalance,
+            countedAmount: request.CountedAmount);
+
+        var saved = await cashRegisterReconciliations.AddAsync(reconciliation);
+        return saved.ToResponse();
+    }
+
+    public async Task<CashRegisterReconciliationResponse> ReconcileDiscrepancyAsync(
+        int branchId,
+        int userId,
+        int reconciliationId,
+        ReconcileCashRegisterReasonRequest request,
+        int requesterId,
+        string requesterRole,
+        int? requesterBranchId)
+    {
+        EnsureReconciliationAccess(branchId, requesterRole, requesterBranchId);
+
+        var branch = await branches.GetByIdAsync(branchId);
+        if (branch is null)
+        {
+            throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
+        }
+
+        if (branch.WarehouseOnly)
+        {
+            throw ServiceException.BadRequest(
+                $"La sucursal '{branch.Name}' es solo de almacén y no tiene cajas registradoras.");
+        }
+
+        var reconciliation = await cashRegisterReconciliations.GetByIdAsync(reconciliationId);
+        if (reconciliation is null ||
+            reconciliation.Branch.Id != branchId ||
+            reconciliation.User.ID != userId)
+        {
+            throw ServiceException.NotFound(
+                $"No se encontró el cuadre de caja con ID '{reconciliationId}' para el cajero '{userId}' en la sucursal '{branchId}'.");
+        }
+
+        if (!reconciliation.HasDiscrepancy)
+        {
+            throw ServiceException.BadRequest("Este cuadre de caja no tiene discrepancias por conciliar.");
+        }
+
+        if (!string.Equals(reconciliation.Status, CashRegisterReconciliationStatuses.Pending, StringComparison.OrdinalIgnoreCase))
+        {
+            throw ServiceException.Conflict("Este cuadre de caja ya fue conciliado.");
+        }
+
+        reconciliation.Reconcile(request.Reason, requesterId);
+
+        var adjustmentNotes = reconciliation.Reason!.Length > 255
+            ? reconciliation.Reason[..255]
+            : reconciliation.Reason;
+
+        var adjustmentTransaction = new CashRegisterTransaction(
+            id: 0,
+            branch: reconciliation.Branch,
+            user: reconciliation.User,
+            type: CashRegisterTransactionTypes.Adjustment,
+            amount: reconciliation.Discrepancy,
+            notes: adjustmentNotes);
+
+        var updated = await cashRegisterReconciliations.ReconcileWithAdjustmentAsync(
+            reconciliation,
+            adjustmentTransaction);
+
+        return updated.ToResponse();
+    }
+
+    private static void EnsureReconciliationAccess(
+        int branchId,
+        string requesterRole,
+        int? requesterBranchId)
+    {
+        if (string.Equals(requesterRole, Roles.Administrator, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (string.Equals(requesterRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!requesterBranchId.HasValue || requesterBranchId.Value != branchId)
+            {
+                throw ServiceException.BadRequest("Solo puedes realizar cuadres de caja en tu propia sucursal.");
+            }
+
+            return;
+        }
+
+        throw ServiceException.BadRequest("No tienes permisos para realizar cuadres de caja.");
+    }
+
+    private static void EnsureBranchAccess(
+        int branchId,
+        string requesterRole,
+        int? requesterBranchId)
+    {
+        if (string.Equals(requesterRole, Roles.Administrator, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(requesterRole, Roles.OpChief, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (string.Equals(requesterRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!requesterBranchId.HasValue || requesterBranchId.Value != branchId)
+            {
+                throw ServiceException.BadRequest("Solo puedes consultar cajas de tu propia sucursal.");
+            }
+
+            return;
+        }
+
+        throw ServiceException.BadRequest("No tienes permisos para consultar las cajas de la sucursal.");
+    }
+}

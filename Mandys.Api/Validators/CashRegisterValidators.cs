@@ -3,9 +3,9 @@ using Mandys.Application.DTOs;
 
 namespace Mandys.Api.Validators;
 
-public class CreateDrawerReconciliationRequestValidator : AbstractValidator<CreateDrawerReconciliationRequest>
+public class CreateCashRegisterReconciliationRequestValidator : AbstractValidator<CreateCashRegisterReconciliationRequest>
 {
-    public CreateDrawerReconciliationRequestValidator()
+    public CreateCashRegisterReconciliationRequestValidator()
     {
         RuleFor(x => x.CountedAmount)
             .GreaterThanOrEqualTo(0)
@@ -15,9 +15,9 @@ public class CreateDrawerReconciliationRequestValidator : AbstractValidator<Crea
     }
 }
 
-public class ReconcileDrawerReasonRequestValidator : AbstractValidator<ReconcileDrawerReasonRequest>
+public class ReconcileCashRegisterReasonRequestValidator : AbstractValidator<ReconcileCashRegisterReasonRequest>
 {
-    public ReconcileDrawerReasonRequestValidator()
+    public ReconcileCashRegisterReasonRequestValidator()
     {
         RuleFor(x => x.Reason)
             .NotEmpty()

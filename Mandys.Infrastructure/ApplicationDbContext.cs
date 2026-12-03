@@ -23,8 +23,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<OrderProductRecord> OrderProducts { get; set; }
     public DbSet<OrderDishRecord> OrderDishes { get; set; }
     public DbSet<OrderComboRecord> OrderCombos { get; set; }
-    public DbSet<DrawerTransactionRecord> DrawerTransactions { get; set; }
-    public DbSet<DrawerReconciliationRecord> DrawerReconciliations { get; set; }
+    public DbSet<CashRegisterTransactionRecord> CashRegisterTransactions { get; set; }
+    public DbSet<CashRegisterReconciliationRecord> CashRegisterReconciliations { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<LogRecord> Logs { get; set; }
 
@@ -279,10 +279,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(oc => oc.ComboId);
         });
 
-        modelBuilder.Entity<DrawerTransactionRecord>(entity =>
+        modelBuilder.Entity<CashRegisterTransactionRecord>(entity =>
         {
             entity.HasOne(dt => dt.Branch)
-                .WithMany(b => b.DrawerTransactions)
+                .WithMany(b => b.CashRegisterTransactions)
                 .HasForeignKey(dt => dt.BranchId)
                 .OnDelete(DeleteBehavior.Restrict);
 
@@ -292,8 +292,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(dt => dt.Order)
-                .WithOne(o => o.DrawerTransaction)
-                .HasForeignKey<DrawerTransactionRecord>(dt => dt.OrderId)
+                .WithOne(o => o.CashRegisterTransaction)
+                .HasForeignKey<CashRegisterTransactionRecord>(dt => dt.OrderId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(dt => new { dt.BranchId, dt.UserId });
@@ -304,7 +304,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(dt => dt.CreatedAt);
         });
 
-        modelBuilder.Entity<DrawerReconciliationRecord>(entity =>
+        modelBuilder.Entity<CashRegisterReconciliationRecord>(entity =>
         {
             entity.HasOne(dr => dr.Branch)
                 .WithMany()
@@ -328,7 +328,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
             entity.HasOne(dr => dr.AdjustmentTransaction)
                 .WithOne()
-                .HasForeignKey<DrawerReconciliationRecord>(dr => dr.AdjustmentTransactionId)
+                .HasForeignKey<CashRegisterReconciliationRecord>(dr => dr.AdjustmentTransactionId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(dr => new { dr.BranchId, dr.UserId });

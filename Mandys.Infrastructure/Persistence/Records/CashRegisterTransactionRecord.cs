@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Mandys.Infrastructure.Persistence.Records;
 
-public class DrawerTransactionRecord : Record
+public class CashRegisterTransactionRecord : Record
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

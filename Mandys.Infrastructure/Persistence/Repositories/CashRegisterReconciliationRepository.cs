@@ -6,11 +6,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Mandys.Infrastructure.Persistence.Repositories;
 
-public class DrawerReconciliationRepository(ApplicationDbContext db) : IDrawerReconciliationRepository
+public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICashRegisterReconciliationRepository
 {
-    public async Task<DrawerReconciliation?> GetByIdAsync(int id)
+    public async Task<decimal> GetBalanceAsync(int branchId, int userId)
     {
-        var record = await db.DrawerReconciliations
+        var currentBalance = await db.CashRegisterTransactions
+            .AsNoTracking()
+            .Where(t => t.BranchId == branchId && t.UserId == userId)
+            .SumAsync(t => (decimal?)t.Amount);
+
+        return Math.Round(currentBalance ?? 0m, 2, MidpointRounding.AwayFromZero);
+    }
+
+    public async Task<CashRegisterReconciliation?> GetByIdAsync(int id)
+    {
+        var record = await db.CashRegisterReconciliations
             .AsNoTracking()
             .Include(r => r.Branch)
             .Include(r => r.User)
@@ -20,18 +30,18 @@ public class DrawerReconciliationRepository(ApplicationDbContext db) : IDrawerRe
     }
 
     public Task<DateTime?> GetLatestReconciliationAtByBranchAsync(int branchId) =>
-        db.DrawerReconciliations
+        db.CashRegisterReconciliations
             .AsNoTracking()
             .Where(r => r.BranchId == branchId)
             .MaxAsync(r => (DateTime?)r.CreatedAt);
 
-    public async Task<DrawerReconciliation> AddAsync(DrawerReconciliation reconciliation)
+    public async Task<CashRegisterReconciliation> AddAsync(CashRegisterReconciliation reconciliation)
     {
         var record = reconciliation.ToRecord();
-        db.DrawerReconciliations.Add(record);
+        db.CashRegisterReconciliations.Add(record);
         await db.SaveChangesAsync();
 
-        var saved = await db.DrawerReconciliations
+        var saved = await db.CashRegisterReconciliations
             .AsNoTracking()
             .Include(r => r.Branch)
             .Include(r => r.User)
@@ -40,11 +50,11 @@ public class DrawerReconciliationRepository(ApplicationDbContext db) : IDrawerRe
         return saved.ToDomain();
     }
 
-    public async Task<DrawerReconciliation> ReconcileWithAdjustmentAsync(
-        DrawerReconciliation reconciliation,
-        DrawerTransaction adjustmentTransaction)
+    public async Task<CashRegisterReconciliation> ReconcileWithAdjustmentAsync(
+        CashRegisterReconciliation reconciliation,
+        CashRegisterTransaction adjustmentTransaction)
     {
-        var record = await db.DrawerReconciliations
+        var record = await db.CashRegisterReconciliations
             .Include(r => r.Branch)
             .Include(r => r.User)
             .FirstOrDefaultAsync(r => r.Id == reconciliation.Id);
@@ -55,7 +65,7 @@ public class DrawerReconciliationRepository(ApplicationDbContext db) : IDrawerRe
         }
 
         var adjustmentRecord = adjustmentTransaction.ToRecord();
-        db.DrawerTransactions.Add(adjustmentRecord);
+        db.CashRegisterTransactions.Add(adjustmentRecord);
 
         record.Status = reconciliation.Status;
         record.Reason = reconciliation.Reason;

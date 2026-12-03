@@ -60,18 +60,18 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
 
         if (order.PaymentMethod == PaymentMethods.Cash)
         {
-            var drawerTransaction = new DrawerTransaction(
+            var cashRegisterTransaction = new CashRegisterTransaction(
                 0,
                 order.Branch,
                 order.CreatedByUser,
-                DrawerTransactionTypes.Sale,
+                CashRegisterTransactionTypes.Sale,
                 order.TotalAmount,
                 order.AmountPaid,
                 order.ChangeAmount,
                 orderRecord.Id,
                 $"Venta - Pedido #{orderRecord.Id}");
 
-            db.DrawerTransactions.Add(drawerTransaction.ToRecord());
+            db.CashRegisterTransactions.Add(cashRegisterTransaction.ToRecord());
             await db.SaveChangesAsync();
         }
 
@@ -222,7 +222,7 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             .Include(o => o.Branch)
             .Include(o => o.CreatedByUser)
             .Include(o => o.Customer)
-            .Include(o => o.DrawerTransaction)
+            .Include(o => o.CashRegisterTransaction)
             .Include(o => o.OrderProducts.OrderBy(l => l.Id))
             .ThenInclude(l => l.Product)
             .Include(o => o.OrderDishes.OrderBy(l => l.Id))

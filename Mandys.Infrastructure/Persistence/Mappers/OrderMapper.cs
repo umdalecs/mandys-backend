@@ -22,8 +22,8 @@ internal static class OrderMapper
             record.PointsSpent,
             record.Status,
             record.CompletedAt,
-            record.DrawerTransaction?.AmountPaid,
-            record.DrawerTransaction?.ChangeAmount);
+            record.CashRegisterTransaction?.AmountPaid,
+            record.CashRegisterTransaction?.ChangeAmount);
 
     internal static OrderRecord ToRecord(this Order order) =>
         new()

@@ -3,9 +3,9 @@ using Mandys.Infrastructure.Persistence.Records;
 
 namespace Mandys.Infrastructure.Persistence.Mappers;
 
-internal static class DrawerTransactionMapper
+internal static class CashRegisterTransactionMapper
 {
-    internal static DrawerTransaction ToDomain(this DrawerTransactionRecord record) =>
+    internal static CashRegisterTransaction ToDomain(this CashRegisterTransactionRecord record) =>
         new(
             record.Id,
             record.Branch.ToDomain(),
@@ -19,7 +19,7 @@ internal static class DrawerTransactionMapper
             record.CreatedAt,
             record.UpdatedAt);
 
-    internal static DrawerTransactionRecord ToRecord(this DrawerTransaction transaction) =>
+    internal static CashRegisterTransactionRecord ToRecord(this CashRegisterTransaction transaction) =>
         new()
         {
             BranchId = transaction.Branch.Id,

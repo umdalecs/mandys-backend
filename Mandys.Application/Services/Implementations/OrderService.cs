@@ -14,7 +14,7 @@ public class OrderService(
     IDishRepository dishes,
     IComboRepository combos,
     IBranchStorageRepository branchStorages,
-    IDrawerReconciliationRepository drawerReconciliations,
+    ICashRegisterReconciliationRepository cashRegisterReconciliations,
     IKitchenOrderNotifier kitchenOrderNotifier,
     IOptions<LoyaltyOptions> loyaltyOptions) : IOrderService
 {
@@ -229,7 +229,7 @@ public class OrderService(
         if (string.Equals(userRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase) &&
             scopedBranchId.HasValue)
         {
-            createdAtMax = await drawerReconciliations.GetLatestReconciliationAtByBranchAsync(scopedBranchId.Value);
+            createdAtMax = await cashRegisterReconciliations.GetLatestReconciliationAtByBranchAsync(scopedBranchId.Value);
             if (!createdAtMax.HasValue)
             {
                 return new PagedOrdersResponse(0, page, pageSize, 0, []);
@@ -284,7 +284,7 @@ public class OrderService(
 
         if (string.Equals(userRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase))
         {
-            var lastReconciliationAt = await drawerReconciliations
+            var lastReconciliationAt = await cashRegisterReconciliations
                 .GetLatestReconciliationAtByBranchAsync(order.Branch.Id);
 
             if (!lastReconciliationAt.HasValue || order.CreatedAt > lastReconciliationAt.Value)

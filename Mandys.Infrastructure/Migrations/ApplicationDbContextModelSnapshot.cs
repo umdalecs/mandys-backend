@@ -224,6 +224,190 @@ namespace Mandys.Infrastructure.Migrations
                     b.ToTable("branch_storages", (string)null);
                 });
 
+            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.CashRegisterReconciliationRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AdjustmentTransactionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("adjustment_transaction_id");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("integer")
+                        .HasColumnName("branch_id");
+
+                    b.Property<decimal>("CountedAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("counted_amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<decimal>("Discrepancy")
+                        .HasColumnType("numeric")
+                        .HasColumnName("discrepancy");
+
+                    b.Property<decimal>("ExpectedAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("expected_amount");
+
+                    b.Property<bool>("HasDiscrepancy")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_discrepancy");
+
+                    b.Property<int>("PerformedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("performed_by_user_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<int?>("ResolvedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("resolved_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_register_reconciliations");
+
+                    b.HasIndex("AdjustmentTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cash_register_reconciliations_adjustment_transaction_id");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_cash_register_reconciliations_branch_id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_cash_register_reconciliations_created_at");
+
+                    b.HasIndex("PerformedByUserId")
+                        .HasDatabaseName("ix_cash_register_reconciliations_performed_by_user_id");
+
+                    b.HasIndex("ResolvedByUserId")
+                        .HasDatabaseName("ix_cash_register_reconciliations_resolved_by_user_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_cash_register_reconciliations_status");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_cash_register_reconciliations_user_id");
+
+                    b.HasIndex("BranchId", "UserId")
+                        .HasDatabaseName("ix_cash_register_reconciliations_branch_id_user_id");
+
+                    b.ToTable("cash_register_reconciliations", (string)null);
+                });
+
+            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.CashRegisterTransactionRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal?>("AmountPaid")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount_paid");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("integer")
+                        .HasColumnName("branch_id");
+
+                    b.Property<decimal?>("ChangeAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("change_amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("notes");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_register_transactions");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_cash_register_transactions_branch_id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_cash_register_transactions_created_at");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cash_register_transactions_order_id");
+
+                    b.HasIndex("Type")
+                        .HasDatabaseName("ix_cash_register_transactions_type");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_cash_register_transactions_user_id");
+
+                    b.HasIndex("BranchId", "UserId")
+                        .HasDatabaseName("ix_cash_register_transactions_branch_id_user_id");
+
+                    b.ToTable("cash_register_transactions", (string)null);
+                });
+
             modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.ComboDishRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -439,190 +623,6 @@ namespace Mandys.Infrastructure.Migrations
                         .HasName("pk_dishes");
 
                     b.ToTable("dishes", (string)null);
-                });
-
-            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.DrawerReconciliationRecord", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int?>("AdjustmentTransactionId")
-                        .HasColumnType("integer")
-                        .HasColumnName("adjustment_transaction_id");
-
-                    b.Property<int>("BranchId")
-                        .HasColumnType("integer")
-                        .HasColumnName("branch_id");
-
-                    b.Property<decimal>("CountedAmount")
-                        .HasColumnType("numeric")
-                        .HasColumnName("counted_amount");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<decimal>("Discrepancy")
-                        .HasColumnType("numeric")
-                        .HasColumnName("discrepancy");
-
-                    b.Property<decimal>("ExpectedAmount")
-                        .HasColumnType("numeric")
-                        .HasColumnName("expected_amount");
-
-                    b.Property<bool>("HasDiscrepancy")
-                        .HasColumnType("boolean")
-                        .HasColumnName("has_discrepancy");
-
-                    b.Property<int>("PerformedByUserId")
-                        .HasColumnType("integer")
-                        .HasColumnName("performed_by_user_id");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTime?>("ResolvedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("resolved_at");
-
-                    b.Property<int?>("ResolvedByUserId")
-                        .HasColumnType("integer")
-                        .HasColumnName("resolved_by_user_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_drawer_reconciliations");
-
-                    b.HasIndex("AdjustmentTransactionId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_drawer_reconciliations_adjustment_transaction_id");
-
-                    b.HasIndex("BranchId")
-                        .HasDatabaseName("ix_drawer_reconciliations_branch_id");
-
-                    b.HasIndex("CreatedAt")
-                        .HasDatabaseName("ix_drawer_reconciliations_created_at");
-
-                    b.HasIndex("PerformedByUserId")
-                        .HasDatabaseName("ix_drawer_reconciliations_performed_by_user_id");
-
-                    b.HasIndex("ResolvedByUserId")
-                        .HasDatabaseName("ix_drawer_reconciliations_resolved_by_user_id");
-
-                    b.HasIndex("Status")
-                        .HasDatabaseName("ix_drawer_reconciliations_status");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_drawer_reconciliations_user_id");
-
-                    b.HasIndex("BranchId", "UserId")
-                        .HasDatabaseName("ix_drawer_reconciliations_branch_id_user_id");
-
-                    b.ToTable("drawer_reconciliations", (string)null);
-                });
-
-            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.DrawerTransactionRecord", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("numeric")
-                        .HasColumnName("amount");
-
-                    b.Property<decimal?>("AmountPaid")
-                        .HasColumnType("numeric")
-                        .HasColumnName("amount_paid");
-
-                    b.Property<int>("BranchId")
-                        .HasColumnType("integer")
-                        .HasColumnName("branch_id");
-
-                    b.Property<decimal?>("ChangeAmount")
-                        .HasColumnType("numeric")
-                        .HasColumnName("change_amount");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("notes");
-
-                    b.Property<int?>("OrderId")
-                        .HasColumnType("integer")
-                        .HasColumnName("order_id");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("type");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_drawer_transactions");
-
-                    b.HasIndex("BranchId")
-                        .HasDatabaseName("ix_drawer_transactions_branch_id");
-
-                    b.HasIndex("CreatedAt")
-                        .HasDatabaseName("ix_drawer_transactions_created_at");
-
-                    b.HasIndex("OrderId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_drawer_transactions_order_id");
-
-                    b.HasIndex("Type")
-                        .HasDatabaseName("ix_drawer_transactions_type");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_drawer_transactions_user_id");
-
-                    b.HasIndex("BranchId", "UserId")
-                        .HasDatabaseName("ix_drawer_transactions_branch_id_user_id");
-
-                    b.ToTable("drawer_transactions", (string)null);
                 });
 
             modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.LogRecord", b =>
@@ -1168,6 +1168,81 @@ namespace Mandys.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.CashRegisterReconciliationRecord", b =>
+                {
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.CashRegisterTransactionRecord", "AdjustmentTransaction")
+                        .WithOne()
+                        .HasForeignKey("Mandys.Infrastructure.Persistence.Records.CashRegisterReconciliationRecord", "AdjustmentTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cash_register_reconciliations_cash_register_transactions_ad");
+
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.BranchRecord", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_register_reconciliations_branches_branch_id");
+
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "PerformedByUser")
+                        .WithMany()
+                        .HasForeignKey("PerformedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_register_reconciliations_users_performed_by_user_id");
+
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "ResolvedByUser")
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cash_register_reconciliations_users_resolved_by_user_id");
+
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_register_reconciliations_users_user_id");
+
+                    b.Navigation("AdjustmentTransaction");
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("PerformedByUser");
+
+                    b.Navigation("ResolvedByUser");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.CashRegisterTransactionRecord", b =>
+                {
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.BranchRecord", "Branch")
+                        .WithMany("CashRegisterTransactions")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_register_transactions_branches_branch_id");
+
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.OrderRecord", "Order")
+                        .WithOne("CashRegisterTransaction")
+                        .HasForeignKey("Mandys.Infrastructure.Persistence.Records.CashRegisterTransactionRecord", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cash_register_transactions_orders_order_id");
+
+                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_register_transactions_users_user_id");
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.ComboDishRecord", b =>
                 {
                     b.HasOne("Mandys.Infrastructure.Persistence.Records.ComboRecord", "Combo")
@@ -1229,81 +1304,6 @@ namespace Mandys.Infrastructure.Migrations
                     b.Navigation("Dish");
 
                     b.Navigation("Product");
-                });
-
-            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.DrawerReconciliationRecord", b =>
-                {
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.DrawerTransactionRecord", "AdjustmentTransaction")
-                        .WithOne()
-                        .HasForeignKey("Mandys.Infrastructure.Persistence.Records.DrawerReconciliationRecord", "AdjustmentTransactionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_drawer_reconciliations_drawer_transactions_adjustment_trans");
-
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.BranchRecord", "Branch")
-                        .WithMany()
-                        .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_drawer_reconciliations_branches_branch_id");
-
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "PerformedByUser")
-                        .WithMany()
-                        .HasForeignKey("PerformedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_drawer_reconciliations_users_performed_by_user_id");
-
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "ResolvedByUser")
-                        .WithMany()
-                        .HasForeignKey("ResolvedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_drawer_reconciliations_users_resolved_by_user_id");
-
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_drawer_reconciliations_users_user_id");
-
-                    b.Navigation("AdjustmentTransaction");
-
-                    b.Navigation("Branch");
-
-                    b.Navigation("PerformedByUser");
-
-                    b.Navigation("ResolvedByUser");
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.DrawerTransactionRecord", b =>
-                {
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.BranchRecord", "Branch")
-                        .WithMany("DrawerTransactions")
-                        .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_drawer_transactions_branches_branch_id");
-
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.OrderRecord", "Order")
-                        .WithOne("DrawerTransaction")
-                        .HasForeignKey("Mandys.Infrastructure.Persistence.Records.DrawerTransactionRecord", "OrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_drawer_transactions_orders_order_id");
-
-                    b.HasOne("Mandys.Infrastructure.Persistence.Records.UserRecord", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_drawer_transactions_users_user_id");
-
-                    b.Navigation("Branch");
-
-                    b.Navigation("Order");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.OrderComboRecord", b =>
@@ -1425,7 +1425,7 @@ namespace Mandys.Infrastructure.Migrations
 
                     b.Navigation("BranchStorages");
 
-                    b.Navigation("DrawerTransactions");
+                    b.Navigation("CashRegisterTransactions");
 
                     b.Navigation("Orders");
 
@@ -1457,7 +1457,7 @@ namespace Mandys.Infrastructure.Migrations
 
             modelBuilder.Entity("Mandys.Infrastructure.Persistence.Records.OrderRecord", b =>
                 {
-                    b.Navigation("DrawerTransaction");
+                    b.Navigation("CashRegisterTransaction");
 
                     b.Navigation("OrderCombos");
 

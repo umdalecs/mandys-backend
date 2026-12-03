@@ -21,7 +21,7 @@ builder.ConfigureDishes();
 builder.ConfigureCombos();
 builder.ConfigureMenu();
 builder.ConfigureOrders();
-builder.ConfigureDrawerTransactions();
+builder.ConfigureCashRegisters();
 builder.ConfigureLogs();
 
 const string FrontendCorsPolicy = "Frontend";
