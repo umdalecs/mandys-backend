@@ -56,6 +56,16 @@ public class ProductService(
 
     public async Task<ProductResponse> UpdateProductAsync(int id, UpdateProductRequest request)
     {
+        if (request.Description is null)
+        {
+            throw ServiceException.BadRequest("Descrition no puede ser null");
+        }
+
+        if (request.MeasureUnit is null)
+        {
+            throw ServiceException.BadRequest("Descrition no puede ser null");
+        }
+
         var product = await products.GetByIdAsync(id);
         if (product is null)
         {

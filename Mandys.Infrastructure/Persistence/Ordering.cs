@@ -112,7 +112,6 @@ internal enum OrderSortField
     PointsSpent,
     TotalAmount,
     PointsEarned,
-    PaymentMethod,
     CreatedAt,
     UpdatedAt,
 }
@@ -273,7 +272,6 @@ internal static class SortSelectors
             OrderSortField.PointsSpent => o => o.PointsSpent,
             OrderSortField.TotalAmount => o => o.TotalAmount,
             OrderSortField.PointsEarned => o => o.PointsEarned,
-            OrderSortField.PaymentMethod => o => o.PaymentMethod,
             OrderSortField.CreatedAt => o => o.CreatedAt,
             OrderSortField.UpdatedAt => o => o.UpdatedAt,
             _ => o => o.Id,

@@ -38,7 +38,6 @@ public class UpdateProductRequestValidator : AbstractValidator<UpdateProductRequ
         RuleFor(x => x.Description)
             .NotEmpty()
             .MaximumLength(50)
-            .When(x => x.Description is not null)
             .WithMessage("La descripción no puede estar vacía y no puede superar los 50 caracteres.");
 
         RuleFor(x => x.SalePrice)
@@ -53,7 +52,6 @@ public class UpdateProductRequestValidator : AbstractValidator<UpdateProductRequ
             .NotEmpty()
             .WithMessage("La unidad de medida no puede estar vacía.")
             .Must(MeasureUnits.IsValid)
-            .WithMessage(x => $"La unidad de medida '{x.MeasureUnit}' no es válida. Unidades permitidas: {string.Join(", ", MeasureUnits.All)}.")
-            .When(x => x.MeasureUnit is not null);
+            .WithMessage(x => $"La unidad de medida '{x.MeasureUnit}' no es válida. Unidades permitidas: {string.Join(", ", MeasureUnits.All)}.");
     }
 }

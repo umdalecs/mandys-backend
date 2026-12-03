@@ -9,6 +9,30 @@ namespace Mandys.Infrastructure.Persistence.Repositories;
 
 public class OrderRepository(ApplicationDbContext db) : IOrderRepository
 {
+    public async Task<Order> CreatePendingAsync(Order order)
+    {
+        var orderRecord = order.ToRecord();
+        db.Orders.Add(orderRecord);
+        await db.SaveChangesAsync();
+
+        return new Order(
+            orderRecord.Id,
+            order.Branch,
+            order.CreatedByUser,
+            order.Products,
+            order.Dishes,
+            order.Combos,
+            orderRecord.CreatedAt,
+            orderRecord.UpdatedAt,
+            order.Customer,
+            order.PointsEarned,
+            order.PointsSpent,
+            order.Status,
+            order.CompletedAt,
+            order.AmountPaid,
+            order.ChangeAmount);
+    }
+
     public async Task<Order> CreateWithStockDeductionAsync(
         Order order,
         IReadOnlyList<BranchStorage> updatedStorages,
@@ -58,22 +82,19 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             await db.SaveChangesAsync();
         }
 
-        if (order.PaymentMethod == PaymentMethods.Cash)
-        {
-            var cashRegisterTransaction = new CashRegisterTransaction(
-                0,
-                order.Branch,
-                order.CreatedByUser,
-                CashRegisterTransactionTypes.Sale,
-                order.TotalAmount,
-                order.AmountPaid,
-                order.ChangeAmount,
-                orderRecord.Id,
-                $"Venta - Pedido #{orderRecord.Id}");
+        var cashRegisterTransaction = new CashRegisterTransaction(
+            0,
+            order.Branch,
+            order.CreatedByUser,
+            CashRegisterTransactionTypes.Sale,
+            order.TotalAmount,
+            order.AmountPaid,
+            order.ChangeAmount,
+            orderRecord.Id,
+            $"Venta - Pedido #{orderRecord.Id}");
 
-            db.CashRegisterTransactions.Add(cashRegisterTransaction.ToRecord());
-            await db.SaveChangesAsync();
-        }
+        db.CashRegisterTransactions.Add(cashRegisterTransaction.ToRecord());
+        await db.SaveChangesAsync();
 
         if (order.Customer is not null && (order.PointsSpent > 0 || order.PointsEarned > 0))
         {
@@ -103,8 +124,121 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             orderRecord.Id,
             order.Branch,
             order.CreatedByUser,
-            order.PaymentMethod,
-            order.CardLast4,
+            order.Products,
+            order.Dishes,
+            order.Combos,
+            orderRecord.CreatedAt,
+            orderRecord.UpdatedAt,
+            order.Customer,
+            order.PointsEarned,
+            order.PointsSpent,
+            order.Status,
+            order.CompletedAt,
+            order.AmountPaid,
+            order.ChangeAmount);
+    }
+
+    public async Task<Order> PayWithStockDeductionAsync(
+        Order order,
+        User cashier,
+        IReadOnlyList<BranchStorage> updatedStorages,
+        IReadOnlyList<BranchStorageHistoryProduct> historyLines)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        var orderRecord = await db.Orders.FirstOrDefaultAsync(o => o.Id == order.Id);
+        if (orderRecord is null)
+        {
+            throw ServiceException.NotFound($"No se encontró el pedido con ID '{order.Id}'.");
+        }
+
+        if (orderRecord.Status != OrderStatuses.PendingPayment)
+        {
+            throw ServiceException.Conflict("Este pedido ya fue pagado.");
+        }
+
+        var storageIds = updatedStorages.Select(s => s.Id).ToList();
+        var trackedStorages = await db.BranchStorages
+            .Where(bs => storageIds.Contains(bs.Id))
+            .ToDictionaryAsync(bs => bs.Id);
+
+        foreach (var storage in updatedStorages)
+        {
+            if (!trackedStorages.TryGetValue(storage.Id, out var tracked))
+            {
+                throw ServiceException.NotFound(
+                    $"No se encontró el registro de almacenamiento para el producto '{storage.Product.Id}' en la sucursal '{storage.Branch.Id}'.");
+            }
+
+            if (tracked.CurrentStock < storage.CurrentStock)
+            {
+                throw ServiceException.Conflict(
+                    $"El stock del producto '{storage.Product.Description}' cambió durante la operación.");
+            }
+
+            tracked.CurrentStock = storage.CurrentStock;
+        }
+
+        orderRecord.Status = order.Status;
+        await db.SaveChangesAsync();
+
+        if (historyLines.Count > 0)
+        {
+            var history = new BranchStorageHistory(
+                0,
+                order.Branch,
+                StorageMovementTypes.Out,
+                null,
+                null,
+                $"Venta - Pedido #{orderRecord.Id}",
+                historyLines);
+
+            db.BranchStorageHistories.Add(history.ToRecord());
+            await db.SaveChangesAsync();
+        }
+
+        var cashRegisterTransaction = new CashRegisterTransaction(
+            0,
+            order.Branch,
+            cashier,
+            CashRegisterTransactionTypes.Sale,
+            order.TotalAmount,
+            order.AmountPaid,
+            order.ChangeAmount,
+            orderRecord.Id,
+            $"Venta - Pedido #{orderRecord.Id}");
+
+        db.CashRegisterTransactions.Add(cashRegisterTransaction.ToRecord());
+        await db.SaveChangesAsync();
+
+        if (order.Customer is not null && (order.PointsSpent > 0 || order.PointsEarned > 0))
+        {
+            var trackedCustomer = await db.Users.FirstOrDefaultAsync(u => u.Id == order.Customer.ID);
+            if (trackedCustomer is null)
+            {
+                throw ServiceException.NotFound($"No se encontró el cliente con ID '{order.Customer.ID}'.");
+            }
+
+            if (order.PointsSpent > 0 && trackedCustomer.Points < order.PointsSpent)
+            {
+                throw ServiceException.Conflict(
+                    $"El saldo de puntos del cliente cambió durante la operación. Disponible: {trackedCustomer.Points}, requerido: {order.PointsSpent}.");
+            }
+
+            trackedCustomer.Points = Math.Round(
+                trackedCustomer.Points - order.PointsSpent + order.PointsEarned,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            await db.SaveChangesAsync();
+        }
+
+        await transaction.CommitAsync();
+
+        return new Order(
+            orderRecord.Id,
+            order.Branch,
+            order.CreatedByUser,
             order.Products,
             order.Dishes,
             order.Combos,
@@ -138,7 +272,6 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
     public async Task<(int TotalCount, IReadOnlyList<Order> Items)> SearchAsync(
         int? branchId,
         int? createdByUserId,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
@@ -163,12 +296,6 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             query = query.Where(o =>
                 o.CreatedByUserId == createdByUserId.Value ||
                 o.CustomerId == createdByUserId.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(paymentMethod) && PaymentMethods.IsValid(paymentMethod))
-        {
-            var normalizedMethod = PaymentMethods.Normalize(paymentMethod);
-            query = query.Where(o => o.PaymentMethod == normalizedMethod);
         }
 
         if (!string.IsNullOrWhiteSpace(status) && OrderStatuses.IsValid(status))

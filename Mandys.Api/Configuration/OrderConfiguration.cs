@@ -22,5 +22,6 @@ public static class OrderConfiguration
         wab.Services.AddScoped<IOrderService, OrderService>();
 
         wab.Services.AddScoped<IValidator<CreateOrderRequest>, CreateOrderRequestValidator>();
+        wab.Services.AddScoped<IValidator<PayOrderRequest>, PayOrderRequestValidator>();
     }
 }

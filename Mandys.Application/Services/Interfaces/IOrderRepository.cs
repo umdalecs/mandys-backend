@@ -4,8 +4,16 @@ namespace Mandys.Application.Services.Interfaces;
 
 public interface IOrderRepository
 {
+    Task<Order> CreatePendingAsync(Order order);
+
     Task<Order> CreateWithStockDeductionAsync(
         Order order,
+        IReadOnlyList<BranchStorage> updatedStorages,
+        IReadOnlyList<BranchStorageHistoryProduct> historyLines);
+
+    Task<Order> PayWithStockDeductionAsync(
+        Order order,
+        User cashier,
         IReadOnlyList<BranchStorage> updatedStorages,
         IReadOnlyList<BranchStorageHistoryProduct> historyLines);
 
@@ -16,7 +24,6 @@ public interface IOrderRepository
     Task<(int TotalCount, IReadOnlyList<Order> Items)> SearchAsync(
         int? branchId,
         int? createdByUserId,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,

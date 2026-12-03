@@ -824,11 +824,6 @@ namespace Mandys.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("branch_id");
 
-                    b.Property<string>("CardLast4")
-                        .HasMaxLength(4)
-                        .HasColumnType("character varying(4)")
-                        .HasColumnName("card_last4");
-
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
@@ -848,12 +843,6 @@ namespace Mandys.Infrastructure.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
-
-                    b.Property<string>("PaymentMethod")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("payment_method");
 
                     b.Property<decimal>("PointsEarned")
                         .HasColumnType("numeric")

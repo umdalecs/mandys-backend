@@ -18,11 +18,6 @@ public class OrderRecord : Record
     public int? CustomerId { get; set; }
     public UserRecord? Customer { get; set; }
     [Required]
-    [MaxLength(20)]
-    public string PaymentMethod { get; set; } = string.Empty;
-    [MaxLength(4)]
-    public string? CardLast4 { get; set; }
-    [Required]
     [MaxLength(30)]
     public string Status { get; set; } = OrderStatuses.InPreparation;
     public DateTime? CompletedAt { get; set; }

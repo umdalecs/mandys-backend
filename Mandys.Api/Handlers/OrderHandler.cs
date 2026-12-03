@@ -27,14 +27,12 @@ public class OrderHandler : ICarterModule
         branchOrderRoutes.MapGet("", GetBranchOrders)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
-                Roles.OpChief,
-                Roles.BranchChief));
+                Roles.OpChief));
 
         branchOrderRoutes.MapGet("/{orderId:int}", GetBranchOrderById)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
-                Roles.OpChief,
-                Roles.BranchChief));
+                Roles.OpChief));
 
         var orderRoutes = app.MapGroup("/orders")
             .WithTags("Orders")
@@ -46,15 +44,21 @@ public class OrderHandler : ICarterModule
 
         orderRoutes.MapGet("", GetOrders)
             .RequireAuthorization(policy => policy.RequireRole(
+                Roles.BranchChief,
                 Roles.Cashier,
                 Roles.KitchenChief,
                 Roles.Customer));
 
         orderRoutes.MapGet("/{orderId:int}", GetOrderById)
             .RequireAuthorization(policy => policy.RequireRole(
+                Roles.BranchChief,
                 Roles.Cashier,
                 Roles.KitchenChief,
                 Roles.Customer));
+
+        orderRoutes.MapPost("/{orderId:int}/pay", PayOrder)
+            .RequireAuthorization(policy => policy.RequireRole(
+                Roles.Cashier));
 
         orderRoutes.MapPatch("/{orderId:int}/completed", MarkOrderCompleted)
             .RequireAuthorization(policy => policy.RequireRole(
@@ -121,14 +125,13 @@ public class OrderHandler : ICarterModule
         IOrderService orderService,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] string? paymentMethod = null,
         [FromQuery] string? orderBy = null)
     {
         try
         {
             var (userId, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
             return Results.Ok(await orderService.GetOrdersAsync(
-                branchId, userId, userRole, userBranchId, paymentMethod, OrderStatuses.Ready, page, pageSize, orderBy));
+                branchId, userId, userRole, userBranchId, OrderStatuses.Ready, page, pageSize, orderBy));
         }
         catch (ServiceException ex)
         {
@@ -160,18 +163,40 @@ public class OrderHandler : ICarterModule
         [FromQuery] int? branchId = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] string? paymentMethod = null,
         [FromQuery] string? status = null,
         [FromQuery] string? orderBy = null)
     {
         try
         {
             var (userId, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
-            var effectiveStatus = string.Equals(userRole, Roles.Customer, StringComparison.OrdinalIgnoreCase)
-                ? status
-                : OrderStatuses.InPreparation;
+            var effectiveStatus = userRole switch
+            {
+                var r when string.Equals(r, Roles.KitchenChief, StringComparison.OrdinalIgnoreCase) => OrderStatuses.InPreparation,
+                var r when string.Equals(r, Roles.BranchChief, StringComparison.OrdinalIgnoreCase) => OrderStatuses.Ready,
+                _ => status
+            };
             return Results.Ok(await orderService.GetOrdersAsync(
-                branchId, userId, userRole, userBranchId, paymentMethod, effectiveStatus, page, pageSize, orderBy));
+                branchId, userId, userRole, userBranchId, effectiveStatus, page, pageSize, orderBy));
+        }
+        catch (ServiceException ex)
+        {
+            return MapOrderError(ex);
+        }
+    }
+
+    private static async Task<IResult> PayOrder(
+        int orderId,
+        ClaimsPrincipal claimsPrincipal,
+        [FromBody] PayOrderRequest request,
+        IValidator<PayOrderRequest> validator,
+        IOrderService orderService)
+    {
+        try
+        {
+            RequestValidation.ThrowIfInvalid(validator.Validate(request));
+            var (userId, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            return Results.Ok(await orderService.PayOrderAsync(
+                orderId, userId, userRole, userBranchId, request));
         }
         catch (ServiceException ex)
         {

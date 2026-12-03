@@ -1,26 +1,12 @@
 namespace Mandys.Domain;
 
-public static class PaymentMethods
-{
-    public const string Cash = "cash";
-    public const string Card = "card";
-
-    public static readonly IReadOnlyList<string> All = [Cash, Card];
-
-    public static bool IsValid(string? method) =>
-        !string.IsNullOrWhiteSpace(method) &&
-        All.Contains(method.Trim(), StringComparer.OrdinalIgnoreCase);
-
-    public static string Normalize(string method) =>
-        method.Trim().ToLowerInvariant();
-}
-
 public static class OrderStatuses
 {
+    public const string PendingPayment = "pendiente de pago";
     public const string InPreparation = "en preparación";
     public const string Ready = "preparado";
 
-    public static readonly IReadOnlyList<string> All = [InPreparation, Ready];
+    public static readonly IReadOnlyList<string> All = [PendingPayment, InPreparation, Ready];
 
     public static bool IsValid(string? status) =>
         !string.IsNullOrWhiteSpace(status) &&
@@ -38,8 +24,6 @@ public class Order
     public Branch Branch { get; private set; }
     public User CreatedByUser { get; private set; }
     public User? Customer { get; private set; }
-    public string PaymentMethod { get; private set; }
-    public string? CardLast4 { get; private set; }
     public string Status { get; private set; }
     public DateTime? CompletedAt { get; private set; }
     public decimal SubtotalAmount { get; private set; }
@@ -58,8 +42,6 @@ public class Order
         int id,
         Branch branch,
         User createdByUser,
-        string paymentMethod,
-        string? cardLast4,
         IEnumerable<OrderProduct>? products = null,
         IEnumerable<OrderDish>? dishes = null,
         IEnumerable<OrderCombo>? combos = null,
@@ -124,32 +106,12 @@ public class Order
             throw new ArgumentException("Cannot spend points without an associated customer.", nameof(pointsSpent));
         }
 
-        if (!PaymentMethods.IsValid(paymentMethod))
-        {
-            throw new ArgumentException($"Invalid payment method '{paymentMethod}'.", nameof(paymentMethod));
-        }
-
         if (!OrderStatuses.IsValid(status))
         {
             throw new ArgumentException($"Invalid order status '{status}'.", nameof(status));
         }
 
         var normalizedStatus = OrderStatuses.Normalize(status);
-
-        var normalizedMethod = PaymentMethods.Normalize(paymentMethod);
-        var normalizedCardLast4 = string.IsNullOrWhiteSpace(cardLast4) ? null : cardLast4.Trim();
-
-        if (normalizedMethod == PaymentMethods.Card)
-        {
-            if (normalizedCardLast4 is null || normalizedCardLast4.Length != 4 || !normalizedCardLast4.All(char.IsAsciiDigit))
-            {
-                throw new ArgumentException("CardLast4 must be 4 digits for card payments.", nameof(cardLast4));
-            }
-        }
-        else
-        {
-            normalizedCardLast4 = null;
-        }
 
         var productList = (products ?? []).ToList();
         var dishList = (dishes ?? []).ToList();
@@ -175,40 +137,42 @@ public class Order
 
         decimal? normalizedAmountPaid = null;
         decimal? normalizedChangeAmount = null;
-        if (normalizedMethod == PaymentMethods.Cash)
+        if (normalizedStatus == OrderStatuses.PendingPayment)
         {
-            if (amountPaid.HasValue)
+            if (amountPaid.HasValue || changeAmount.HasValue)
             {
-                normalizedAmountPaid = Math.Round(amountPaid.Value, 2, MidpointRounding.AwayFromZero);
-                if (normalizedAmountPaid < totalAmount)
-                {
-                    throw new ArgumentException("AmountPaid cannot be less than the order total.", nameof(amountPaid));
-                }
-
-                var expectedChange = Math.Round(normalizedAmountPaid.Value - totalAmount, 2, MidpointRounding.AwayFromZero);
-                if (changeAmount.HasValue)
-                {
-                    var roundedChange = Math.Round(changeAmount.Value, 2, MidpointRounding.AwayFromZero);
-                    if (roundedChange != expectedChange)
-                    {
-                        throw new ArgumentException("ChangeAmount must equal AmountPaid minus TotalAmount.", nameof(changeAmount));
-                    }
-                }
-
-                normalizedChangeAmount = expectedChange;
+                throw new ArgumentException("Pending payment orders cannot include AmountPaid or ChangeAmount.");
             }
-            else if (changeAmount.HasValue)
+        }
+        else if (amountPaid.HasValue)
+        {
+            normalizedAmountPaid = Math.Round(amountPaid.Value, 2, MidpointRounding.AwayFromZero);
+            if (normalizedAmountPaid < totalAmount)
             {
-                throw new ArgumentException("ChangeAmount cannot be set without AmountPaid.", nameof(changeAmount));
+                throw new ArgumentException("AmountPaid cannot be less than the order total.", nameof(amountPaid));
             }
+
+            var expectedChange = Math.Round(normalizedAmountPaid.Value - totalAmount, 2, MidpointRounding.AwayFromZero);
+            if (changeAmount.HasValue)
+            {
+                var roundedChange = Math.Round(changeAmount.Value, 2, MidpointRounding.AwayFromZero);
+                if (roundedChange != expectedChange)
+                {
+                    throw new ArgumentException("ChangeAmount must equal AmountPaid minus TotalAmount.", nameof(changeAmount));
+                }
+            }
+
+            normalizedChangeAmount = expectedChange;
+        }
+        else if (changeAmount.HasValue)
+        {
+            throw new ArgumentException("ChangeAmount cannot be set without AmountPaid.", nameof(changeAmount));
         }
 
         Id = id;
         Branch = branch;
         CreatedByUser = createdByUser;
         Customer = customer;
-        PaymentMethod = normalizedMethod;
-        CardLast4 = normalizedCardLast4;
         Status = normalizedStatus;
         CompletedAt = normalizedStatus == OrderStatuses.Ready ? completedAt : null;
         Products = productList;
@@ -224,11 +188,29 @@ public class Order
         UpdatedAt = updatedAt ?? DateTime.UtcNow;
     }
 
+    public void MarkAsPaid(decimal amountPaid)
+    {
+        if (Status != OrderStatuses.PendingPayment)
+        {
+            throw new InvalidOperationException("Only orders pending payment can be paid.");
+        }
+
+        var normalizedAmountPaid = Math.Round(amountPaid, 2, MidpointRounding.AwayFromZero);
+        if (normalizedAmountPaid < TotalAmount)
+        {
+            throw new ArgumentException("AmountPaid cannot be less than the order total.", nameof(amountPaid));
+        }
+
+        AmountPaid = normalizedAmountPaid;
+        ChangeAmount = Math.Round(normalizedAmountPaid - TotalAmount, 2, MidpointRounding.AwayFromZero);
+        Status = OrderStatuses.InPreparation;
+    }
+
     public void MarkAsCompleted(DateTime? now = null)
     {
-        if (Status == OrderStatuses.Ready)
+        if (Status != OrderStatuses.InPreparation)
         {
-            throw new InvalidOperationException("Order is already marked as ready.");
+            throw new InvalidOperationException("Only orders in preparation can be marked as ready.");
         }
 
         Status = OrderStatuses.Ready;

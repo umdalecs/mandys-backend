@@ -2,13 +2,6 @@ using Mandys.Domain;
 
 namespace Mandys.Application.DTOs;
 
-public record OrderCardPaymentRequest(
-    string CardNumber,
-    string CardHolder,
-    string ExpiryDate,
-    string Cvv
-);
-
 public record CreateOrderProductLineRequest(
     int ProductId,
     decimal Quantity
@@ -28,9 +21,12 @@ public record CreateOrderRequest(
     IReadOnlyList<CreateOrderProductLineRequest>? Products = null,
     IReadOnlyList<CreateOrderDishLineRequest>? Dishes = null,
     IReadOnlyList<CreateOrderComboLineRequest>? Combos = null,
-    OrderCardPaymentRequest? CardPayment = null,
     int? CustomerId = null,
     decimal? PointsToSpend = null,
+    decimal? AmountPaid = null
+);
+
+public record PayOrderRequest(
     decimal? AmountPaid = null
 );
 
@@ -65,8 +61,6 @@ public record OrderResponse(
     int CreatedByUserId,
     string CreatedByRole,
     int? CustomerId,
-    string PaymentMethod,
-    string? CardLast4,
     string Status,
     DateTime? CompletedAt,
     decimal SubtotalAmount,
@@ -99,8 +93,6 @@ public static class OrderDtoMapper
             order.CreatedByUser.ID,
             order.CreatedByUser.Role,
             order.Customer?.ID,
-            order.PaymentMethod,
-            order.CardLast4,
             order.Status,
             order.CompletedAt,
             order.SubtotalAmount,

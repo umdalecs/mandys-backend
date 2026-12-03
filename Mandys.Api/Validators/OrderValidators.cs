@@ -51,38 +51,6 @@ public class OrderComboLineValidator : AbstractValidator<CreateOrderComboLineReq
     }
 }
 
-public class OrderCardPaymentValidator : AbstractValidator<OrderCardPaymentRequest>
-{
-    public OrderCardPaymentValidator()
-    {
-        RuleFor(x => x.CardNumber)
-            .NotEmpty()
-            .Must(number =>
-            {
-                if (string.IsNullOrWhiteSpace(number)) return false;
-                var digits = new string(number.Where(char.IsAsciiDigit).ToArray());
-                return digits.Length >= 13 && digits.Length <= 19 &&
-                       number.All(c => char.IsAsciiDigit(c) || c == ' ' || c == '-');
-            })
-            .WithMessage("El número de tarjeta debe contener entre 13 y 19 dígitos.");
-
-        RuleFor(x => x.CardHolder)
-            .NotEmpty()
-            .MaximumLength(100)
-            .WithMessage("El nombre del titular de la tarjeta es obligatorio y no puede superar los 100 caracteres.");
-
-        RuleFor(x => x.ExpiryDate)
-            .NotEmpty()
-            .Matches(@"^(0[1-9]|1[0-2])\/([0-9]{2})$")
-            .WithMessage("La fecha de expiración debe tener el formato MM/AA.");
-
-        RuleFor(x => x.Cvv)
-            .NotEmpty()
-            .Matches(@"^[0-9]{3,4}$")
-            .WithMessage("El CVV debe tener 3 o 4 dígitos.");
-    }
-}
-
 public class CreateOrderRequestValidator : AbstractValidator<CreateOrderRequest>
 {
     public CreateOrderRequestValidator()
@@ -115,10 +83,6 @@ public class CreateOrderRequestValidator : AbstractValidator<CreateOrderRequest>
             .When(x => x.Combos is not null)
             .WithMessage("Los combos del pedido no pueden estar duplicados.");
 
-        RuleFor(x => x.CardPayment!)
-            .SetValidator(new OrderCardPaymentValidator())
-            .When(x => x.CardPayment is not null);
-
         RuleFor(x => x.CustomerId)
             .GreaterThan(0)
             .When(x => x.CustomerId.HasValue)
@@ -139,9 +103,19 @@ public class CreateOrderRequestValidator : AbstractValidator<CreateOrderRequest>
             .Must(a => Math.Round(a!.Value, 2) == a.Value)
             .When(x => x.AmountPaid.HasValue)
             .WithMessage("El monto pagado en efectivo no puede tener más de 2 decimales.");
+    }
+}
 
-        RuleFor(x => x)
-            .Must(x => !(x.CardPayment is not null && x.AmountPaid.HasValue))
-            .WithMessage("No se puede enviar pago con tarjeta (cardPayment) y monto en efectivo (amountPaid) al mismo tiempo.");
+public class PayOrderRequestValidator : AbstractValidator<PayOrderRequest>
+{
+    public PayOrderRequestValidator()
+    {
+        RuleFor(x => x.AmountPaid)
+            .GreaterThanOrEqualTo(0)
+            .When(x => x.AmountPaid.HasValue)
+            .WithMessage("El monto pagado en efectivo no puede ser negativo.")
+            .Must(a => Math.Round(a!.Value, 2) == a.Value)
+            .When(x => x.AmountPaid.HasValue)
+            .WithMessage("El monto pagado en efectivo no puede tener más de 2 decimales.");
     }
 }

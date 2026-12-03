@@ -43,7 +43,27 @@ public class OrderService(
             throw ServiceException.NotFound($"No se encontró el usuario con ID '{userId}'.");
         }
 
-        var (paymentMethod, cardLast4) = ResolvePaymentMethod(branchId, userRole, userBranchId, request);
+        var isCustomer = string.Equals(userRole, Roles.Customer, StringComparison.OrdinalIgnoreCase);
+        var isCashier = string.Equals(userRole, Roles.Cashier, StringComparison.OrdinalIgnoreCase);
+        var isAdmin = string.Equals(userRole, Roles.Administrator, StringComparison.OrdinalIgnoreCase);
+
+        if (!isCustomer && !isCashier && !isAdmin)
+        {
+            throw ServiceException.BadRequest("Solo los clientes, cajeros y administradores pueden crear pedidos.");
+        }
+
+        if (isCashier && (!userBranchId.HasValue || userBranchId.Value != branchId))
+        {
+            throw ServiceException.BadRequest(
+                "Un cajero solo puede registrar pedidos en su propia sucursal asignada.");
+        }
+
+        if (isCustomer && request.AmountPaid.HasValue)
+        {
+            throw ServiceException.BadRequest(
+                "Los clientes no pueden realizar el pago del pedido; el cobro debe realizarse en caja.");
+        }
+
         var customer = await ResolveOrderCustomerAsync(user, userRole, request.CustomerId);
 
         var orderProducts = await ResolveProductLinesAsync(request.Products);
@@ -57,39 +77,10 @@ public class OrderService(
         }
 
         var requiredByProductId = AggregateRequiredStock(orderProducts, orderDishes, orderCombos);
-
-        var updatedStorages = new List<BranchStorage>();
-        var historyLines = new List<BranchStorageHistoryProduct>();
-
-        if (requiredByProductId.Count > 0)
-        {
-            var storages = await branchStorages.GetByBranchAndProductsAsync(
-                branchId,
-                requiredByProductId.Keys.ToList());
-            var storageByProductId = storages.ToDictionary(s => s.Product.Id);
-
-            foreach (var (productId, (product, requiredQty)) in requiredByProductId)
-            {
-                if (!storageByProductId.TryGetValue(productId, out var storage))
-                {
-                    throw ServiceException.BadRequest(
-                        $"No hay existencias de '{product.Description}' en el almacén de la sucursal '{branch.Name}'.");
-                }
-
-                if (storage.CurrentStock < requiredQty)
-                {
-                    throw ServiceException.BadRequest(
-                        $"Stock insuficiente para '{product.Description}' en la sucursal '{branch.Name}'. Disponible: {storage.CurrentStock}, requerido: {requiredQty}.");
-                }
-
-                storage.RemoveStock(requiredQty);
-                updatedStorages.Add(storage);
-                historyLines.Add(new BranchStorageHistoryProduct(
-                    storage.Product,
-                    requiredQty,
-                    storage.Product.CostPrice ?? 0m));
-            }
-        }
+        var (updatedStorages, historyLines) = await PrepareStockDeductionAsync(
+            branch,
+            requiredByProductId,
+            deduct: !isCustomer);
 
         var pointsPercentage = loyaltyOptions.Value.PointsPercentage;
         if (pointsPercentage < 0)
@@ -132,59 +123,107 @@ public class OrderService(
 
         var totalAmount = subtotalAmount - pointsToSpend;
 
-        decimal? amountPaid = null;
-        decimal? changeAmount = null;
-        if (paymentMethod == PaymentMethods.Cash)
-        {
-            if (!request.AmountPaid.HasValue)
-            {
-                if (totalAmount == 0m)
-                {
-                    amountPaid = 0m;
-                }
-                else
-                {
-                    throw ServiceException.BadRequest(
-                        "El monto pagado en efectivo (amountPaid) es obligatorio para pedidos en efectivo.");
-                }
-            }
-            else
-            {
-                amountPaid = Math.Round(request.AmountPaid.Value, 2, MidpointRounding.AwayFromZero);
-            }
-
-            if (amountPaid.Value < totalAmount)
-            {
-                throw ServiceException.BadRequest(
-                    $"El monto pagado ({amountPaid.Value}) no puede ser menor al total del pedido ({totalAmount}).");
-            }
-
-            changeAmount = Math.Round(amountPaid.Value - totalAmount, 2, MidpointRounding.AwayFromZero);
-        }
-
         var pointsEarned = customer is not null
             ? Order.CalculatePoints(totalAmount, pointsPercentage)
             : 0m;
+
+        if (isCustomer)
+        {
+            var pendingOrder = new Order(
+                0,
+                branch,
+                user,
+                orderProducts,
+                orderDishes,
+                orderCombos,
+                customer: customer,
+                pointsEarned: pointsEarned,
+                pointsSpent: pointsToSpend,
+                status: OrderStatuses.PendingPayment);
+
+            var createdPending = await orders.CreatePendingAsync(pendingOrder);
+            return createdPending.ToResponse();
+        }
+
+        var (amountPaid, changeAmount) = ResolveCashPayment(request.AmountPaid, totalAmount);
 
         var order = new Order(
             0,
             branch,
             user,
-            paymentMethod,
-            cardLast4,
             orderProducts,
             orderDishes,
             orderCombos,
             customer: customer,
             pointsEarned: pointsEarned,
             pointsSpent: pointsToSpend,
+            status: OrderStatuses.InPreparation,
             amountPaid: amountPaid,
             changeAmount: changeAmount);
 
         var created = await orders.CreateWithStockDeductionAsync(order, updatedStorages, historyLines);
-        var response = created.ToResponse();
-        await kitchenOrderNotifier.NotifyOrderCreatedAsync(response);
-        return response;
+        await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(created.Branch.Id);
+        return created.ToResponse();
+    }
+
+    public async Task<OrderResponse> PayOrderAsync(
+        int orderId,
+        int cashierUserId,
+        string userRole,
+        int? userBranchId,
+        PayOrderRequest request)
+    {
+        if (!string.Equals(userRole, Roles.Cashier, StringComparison.OrdinalIgnoreCase))
+        {
+            throw ServiceException.BadRequest("Solo un cajero puede realizar el cobro de un pedido.");
+        }
+
+        if (!userBranchId.HasValue)
+        {
+            throw ServiceException.BadRequest("El usuario actual no tiene una sucursal asignada.");
+        }
+
+        var cashier = await users.GetByIdAsync(cashierUserId);
+        if (cashier is null)
+        {
+            throw ServiceException.NotFound($"No se encontró el usuario con ID '{cashierUserId}'.");
+        }
+
+        var order = await orders.GetByIdAsync(orderId);
+        if (order is null || order.Branch.Id != userBranchId.Value)
+        {
+            throw ServiceException.NotFound($"No se encontró el pedido con ID '{orderId}'.");
+        }
+
+        if (order.Status != OrderStatuses.PendingPayment)
+        {
+            throw ServiceException.Conflict("Este pedido ya fue pagado.");
+        }
+
+        var (amountPaid, _) = ResolveCashPayment(request.AmountPaid, order.TotalAmount);
+
+        if (order.Customer is not null && order.PointsSpent > 0 && order.PointsSpent > order.Customer.Points)
+        {
+            throw ServiceException.BadRequest(
+                $"Puntos insuficientes. El cliente tiene {order.Customer.Points} puntos disponibles y el pedido requiere {order.PointsSpent}.");
+        }
+
+        var fullDishes = await ResolveDishLinesAsync(
+            order.Dishes.Select(d => new CreateOrderDishLineRequest(d.Dish.Id, d.Quantity)).ToList());
+        var fullCombos = await ResolveComboLinesAsync(
+            order.Combos.Select(c => new CreateOrderComboLineRequest(c.Combo.Id, c.Quantity)).ToList());
+
+        var requiredByProductId = AggregateRequiredStock(order.Products, fullDishes, fullCombos);
+        var (updatedStorages, historyLines) = await PrepareStockDeductionAsync(
+            order.Branch,
+            requiredByProductId,
+            deduct: true);
+
+        order.MarkAsPaid(amountPaid);
+
+        var paid = await orders.PayWithStockDeductionAsync(order, cashier, updatedStorages, historyLines);
+        await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(paid.Branch.Id);
+        return paid.ToResponse();
     }
 
     public async Task<PagedOrdersResponse> GetOrdersAsync(
@@ -192,7 +231,6 @@ public class OrderService(
         int userId,
         string userRole,
         int? userBranchId,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
@@ -205,12 +243,6 @@ public class OrderService(
             {
                 throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId.Value}'.");
             }
-        }
-
-        if (!string.IsNullOrWhiteSpace(paymentMethod) && !PaymentMethods.IsValid(paymentMethod))
-        {
-            throw ServiceException.BadRequest(
-                $"El método de pago '{paymentMethod}' no es válido. Valores permitidos: {string.Join(", ", PaymentMethods.All)}.");
         }
 
         if (!string.IsNullOrWhiteSpace(status) && !OrderStatuses.IsValid(status))
@@ -246,7 +278,6 @@ public class OrderService(
         var (totalCount, items) = await orders.SearchAsync(
             scopedBranchId,
             scopedUserId,
-            paymentMethod,
             status,
             page,
             pageSize,
@@ -282,6 +313,12 @@ public class OrderService(
 
         EnsureOrderReadAccess(order, userId, userRole, userBranchId);
 
+        if (string.Equals(userRole, Roles.KitchenChief, StringComparison.OrdinalIgnoreCase) &&
+            order.Status == OrderStatuses.PendingPayment)
+        {
+            throw ServiceException.NotFound($"No se encontró el pedido con ID '{orderId}'.");
+        }
+
         if (string.Equals(userRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase))
         {
             var lastReconciliationAt = await cashRegisterReconciliations
@@ -311,9 +348,8 @@ public class OrderService(
         order.MarkAsCompleted();
         await orders.UpdateAsync(order);
 
-        var response = order.ToResponse();
-        await kitchenOrderNotifier.NotifyOrderCompletedAsync(response);
-        return response;
+        await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(order.Branch.Id);
+        return order.ToResponse();
     }
 
     public async Task<OrderResponse> MarkOrderUncompletedAsync(
@@ -339,9 +375,8 @@ public class OrderService(
         order.MarkAsUncompleted(now);
         await orders.UpdateAsync(order);
 
-        var response = order.ToResponse();
-        await kitchenOrderNotifier.NotifyOrderUncompletedAsync(response);
-        return response;
+        await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(order.Branch.Id);
+        return order.ToResponse();
     }
 
     private async Task<Order> LoadKitchenChiefOrderAsync(int orderId, string userRole, int? userBranchId)
@@ -357,7 +392,9 @@ public class OrderService(
         }
 
         var order = await orders.GetByIdAsync(orderId);
-        if (order is null || order.Branch.Id != userBranchId.Value)
+        if (order is null ||
+            order.Branch.Id != userBranchId.Value ||
+            order.Status == OrderStatuses.PendingPayment)
         {
             throw ServiceException.NotFound($"No se encontró el pedido con ID '{orderId}'.");
         }
@@ -365,56 +402,82 @@ public class OrderService(
         return order;
     }
 
-    private static (string PaymentMethod, string? CardLast4) ResolvePaymentMethod(
-        int branchId,
-        string userRole,
-        int? userBranchId,
-        CreateOrderRequest request)
+    private static (decimal AmountPaid, decimal ChangeAmount) ResolveCashPayment(
+        decimal? requestedAmountPaid,
+        decimal totalAmount)
     {
-        if (string.Equals(userRole, Roles.Customer, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(userRole, Roles.Administrator, StringComparison.OrdinalIgnoreCase))
+        decimal amountPaid;
+        if (!requestedAmountPaid.HasValue)
         {
-            if (request.CardPayment is null)
+            if (totalAmount == 0m)
+            {
+                amountPaid = 0m;
+            }
+            else
             {
                 throw ServiceException.BadRequest(
-                    "Los pedidos de clientes requieren pago con tarjeta bancaria (cardPayment).");
+                    "El monto pagado en efectivo (amountPaid) es obligatorio.");
             }
-
-            if (request.AmountPaid.HasValue)
-            {
-                throw ServiceException.BadRequest(
-                    "Los pedidos pagados con tarjeta no deben incluir monto pagado en efectivo (amountPaid).");
-            }
-
-            var digits = new string(request.CardPayment.CardNumber.Where(char.IsAsciiDigit).ToArray());
-            if (digits.Length < 13 || digits.Length > 19)
-            {
-                throw ServiceException.BadRequest("El número de tarjeta bancaria no es válido.");
-            }
-
-            // Simulated bank card authorization: in-memory mock approval.
-            var last4 = digits[^4..];
-            return (PaymentMethods.Card, last4);
+        }
+        else
+        {
+            amountPaid = Math.Round(requestedAmountPaid.Value, 2, MidpointRounding.AwayFromZero);
         }
 
-        if (string.Equals(userRole, Roles.Cashier, StringComparison.OrdinalIgnoreCase))
+        if (amountPaid < totalAmount)
         {
-            if (!userBranchId.HasValue || userBranchId.Value != branchId)
-            {
-                throw ServiceException.BadRequest(
-                    "Un cajero solo puede registrar pedidos en su propia sucursal asignada.");
-            }
-
-            if (request.CardPayment is not null)
-            {
-                throw ServiceException.BadRequest(
-                    "Los pedidos registrados por cajero solo aceptan pago en efectivo y no deben incluir datos de tarjeta.");
-            }
-
-            return (PaymentMethods.Cash, null);
+            throw ServiceException.BadRequest(
+                $"El monto pagado ({amountPaid}) no puede ser menor al total del pedido ({totalAmount}).");
         }
 
-        throw ServiceException.BadRequest("Solo los clientes y cajeros pueden crear pedidos.");
+        var changeAmount = Math.Round(amountPaid - totalAmount, 2, MidpointRounding.AwayFromZero);
+        return (amountPaid, changeAmount);
+    }
+
+    private async Task<(List<BranchStorage> UpdatedStorages, List<BranchStorageHistoryProduct> HistoryLines)> PrepareStockDeductionAsync(
+        Branch branch,
+        Dictionary<int, (Product Product, decimal RequiredQuantity)> requiredByProductId,
+        bool deduct)
+    {
+        var updatedStorages = new List<BranchStorage>();
+        var historyLines = new List<BranchStorageHistoryProduct>();
+
+        if (requiredByProductId.Count == 0)
+        {
+            return (updatedStorages, historyLines);
+        }
+
+        var storages = await branchStorages.GetByBranchAndProductsAsync(
+            branch.Id,
+            requiredByProductId.Keys.ToList());
+        var storageByProductId = storages.ToDictionary(s => s.Product.Id);
+
+        foreach (var (productId, (product, requiredQty)) in requiredByProductId)
+        {
+            if (!storageByProductId.TryGetValue(productId, out var storage))
+            {
+                throw ServiceException.BadRequest(
+                    $"No hay existencias de '{product.Description}' en el almacén de la sucursal '{branch.Name}'.");
+            }
+
+            if (storage.CurrentStock < requiredQty)
+            {
+                throw ServiceException.BadRequest(
+                    $"Stock insuficiente para '{product.Description}' en la sucursal '{branch.Name}'. Disponible: {storage.CurrentStock}, requerido: {requiredQty}.");
+            }
+
+            if (deduct)
+            {
+                storage.RemoveStock(requiredQty);
+                updatedStorages.Add(storage);
+                historyLines.Add(new BranchStorageHistoryProduct(
+                    storage.Product,
+                    requiredQty,
+                    storage.Product.CostPrice ?? 0m));
+            }
+        }
+
+        return (updatedStorages, historyLines);
     }
 
     private async Task<List<OrderProduct>> ResolveProductLinesAsync(

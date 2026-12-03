@@ -11,12 +11,18 @@ public interface IOrderService
         int? userBranchId,
         CreateOrderRequest request);
 
+    Task<OrderResponse> PayOrderAsync(
+        int orderId,
+        int cashierUserId,
+        string userRole,
+        int? userBranchId,
+        PayOrderRequest request);
+
     Task<PagedOrdersResponse> GetOrdersAsync(
         int? branchId,
         int userId,
         string userRole,
         int? userBranchId,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
