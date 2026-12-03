@@ -143,7 +143,8 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         int page,
         int pageSize,
         string? orderBy,
-        DateTime? createdAtMax = null)
+        DateTime? createdAtMax = null,
+        DateTime? includeCompletedSince = null)
     {
         var query = BuildDetailQuery();
 
@@ -173,7 +174,17 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         if (!string.IsNullOrWhiteSpace(status) && OrderStatuses.IsValid(status))
         {
             var normalizedStatus = OrderStatuses.Normalize(status);
-            query = query.Where(o => o.Status == normalizedStatus);
+            if (includeCompletedSince.HasValue && normalizedStatus == OrderStatuses.InPreparation)
+            {
+                var cutoff = includeCompletedSince.Value;
+                query = query.Where(o =>
+                    o.Status == normalizedStatus ||
+                    (o.Status == OrderStatuses.Ready && o.CompletedAt != null && o.CompletedAt >= cutoff));
+            }
+            else
+            {
+                query = query.Where(o => o.Status == normalizedStatus);
+            }
         }
 
         var totalCount = await query.CountAsync();

@@ -47,12 +47,14 @@ public class OrderHandler : ICarterModule
         orderRoutes.MapGet("", GetOrders)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Cashier,
-                Roles.KitchenChief));
+                Roles.KitchenChief,
+                Roles.Customer));
 
         orderRoutes.MapGet("/{orderId:int}", GetOrderById)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Cashier,
-                Roles.KitchenChief));
+                Roles.KitchenChief,
+                Roles.Customer));
 
         orderRoutes.MapPatch("/{orderId:int}/completed", MarkOrderCompleted)
             .RequireAuthorization(policy => policy.RequireRole(
@@ -159,13 +161,17 @@ public class OrderHandler : ICarterModule
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? paymentMethod = null,
+        [FromQuery] string? status = null,
         [FromQuery] string? orderBy = null)
     {
         try
         {
             var (userId, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            var effectiveStatus = string.Equals(userRole, Roles.Customer, StringComparison.OrdinalIgnoreCase)
+                ? status
+                : OrderStatuses.InPreparation;
             return Results.Ok(await orderService.GetOrdersAsync(
-                branchId, userId, userRole, userBranchId, paymentMethod, OrderStatuses.InPreparation, page, pageSize, orderBy));
+                branchId, userId, userRole, userBranchId, paymentMethod, effectiveStatus, page, pageSize, orderBy));
         }
         catch (ServiceException ex)
         {

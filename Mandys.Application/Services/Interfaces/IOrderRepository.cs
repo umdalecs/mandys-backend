@@ -21,7 +21,8 @@ public interface IOrderRepository
         int page,
         int pageSize,
         string? orderBy,
-        DateTime? createdAtMax = null);
+        DateTime? createdAtMax = null,
+        DateTime? includeCompletedSince = null);
 
     Task UpdateAsync(Order order);
 }

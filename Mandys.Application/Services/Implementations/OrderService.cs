@@ -236,6 +236,13 @@ public class OrderService(
             }
         }
 
+        DateTime? includeCompletedSince = null;
+        if (string.Equals(userRole, Roles.KitchenChief, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(status, OrderStatuses.InPreparation, StringComparison.OrdinalIgnoreCase))
+        {
+            includeCompletedSince = DateTime.UtcNow.AddMinutes(-Order.UncompleteWindowMinutes);
+        }
+
         var (totalCount, items) = await orders.SearchAsync(
             scopedBranchId,
             scopedUserId,
@@ -244,7 +251,8 @@ public class OrderService(
             page,
             pageSize,
             orderBy,
-            createdAtMax);
+            createdAtMax,
+            includeCompletedSince);
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
@@ -363,7 +371,8 @@ public class OrderService(
         int? userBranchId,
         CreateOrderRequest request)
     {
-        if (string.Equals(userRole, Roles.Customer, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(userRole, Roles.Customer, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(userRole, Roles.Administrator, StringComparison.OrdinalIgnoreCase))
         {
             if (request.CardPayment is null)
             {
