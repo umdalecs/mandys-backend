@@ -11,7 +11,7 @@ public interface IUserRepository
     Task<bool> ExistsByEmailAsync(string email, int? excludingId = null);
 
     Task<(int TotalCount, IReadOnlyList<User> Items)> SearchAsync(
-        string? search, string? role, int page, int pageSize, string? orderBy = null);
+        string? search, string? role, int page, int pageSize, string? orderBy = null, string? email = null);
 
     Task<IReadOnlyList<User>> GetByBranchAndRoleAsync(int branchId, string role);
     

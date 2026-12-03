@@ -31,7 +31,7 @@ public class UserRepository(ApplicationDbContext db) : IUserRepository
     }
 
     public async Task<(int TotalCount, IReadOnlyList<User> Items)> SearchAsync(
-        string? search, string? role, int page, int pageSize, string? orderBy = null)
+        string? search, string? role, int page, int pageSize, string? orderBy = null, string? email = null)
     {
         var query = db.Users.AsNoTracking();
 
@@ -42,6 +42,12 @@ public class UserRepository(ApplicationDbContext db) : IUserRepository
                 u.FirstName.ToLower().Contains(term) ||
                 u.FatherLastName.ToLower().Contains(term) ||
                 (u.MotherLastName != null && u.MotherLastName.ToLower().Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var emailFilter = email.Trim().ToLower();
+            query = query.Where(u => u.Email.ToLower().Contains(emailFilter));
         }
 
         if (!string.IsNullOrWhiteSpace(role))

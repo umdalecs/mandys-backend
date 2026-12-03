@@ -4,7 +4,7 @@ namespace Mandys.Application.Services.Interfaces;
 
 public interface ICustomerService
 {
-    Task<PagedCustomersResponse> GetCustomersAsync(int page, int pageSize, string? search, string? orderBy);
+    Task<PagedCustomersResponse> GetCustomersAsync(int page, int pageSize, string? search, string? email, string? orderBy);
 
     Task<CustomerResponse> GetByIdAsync(int id);
 
