@@ -59,8 +59,10 @@ public record OrderResponse(
     int BranchId,
     string BranchName,
     int CreatedByUserId,
+    string CreatedByUserName,
     string CreatedByRole,
     int? CustomerId,
+    string? CustomerName,
     string Status,
     DateTime? CompletedAt,
     decimal SubtotalAmount,
@@ -91,8 +93,10 @@ public static class OrderDtoMapper
             order.Branch.Id,
             order.Branch.Name,
             order.CreatedByUser.ID,
+            FormatFullName(order.CreatedByUser),
             order.CreatedByUser.Role,
             order.Customer?.ID,
+            order.Customer is not null ? FormatFullName(order.Customer) : null,
             order.Status,
             order.CompletedAt,
             order.SubtotalAmount,
@@ -126,4 +130,9 @@ public static class OrderDtoMapper
                     c.Quantity * c.UnitPrice))
                 .ToList(),
             order.CreatedAt);
+
+    private static string FormatFullName(User user) =>
+        string.IsNullOrWhiteSpace(user.MotherLastName)
+            ? $"{user.FirstName} {user.FatherLastName}"
+            : $"{user.FirstName} {user.FatherLastName} {user.MotherLastName}";
 }
