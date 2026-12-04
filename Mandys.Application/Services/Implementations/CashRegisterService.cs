@@ -34,6 +34,53 @@ public class CashRegisterService(
             .ToList();
     }
 
+    public async Task<CashRegisterReconciliationStatusResponse> GetReconciliationStatusAsync(
+        int branchId,
+        int userId,
+        string requesterRole,
+        int? requesterBranchId)
+    {
+        EnsureBranchAccess(branchId, requesterRole, requesterBranchId);
+
+        var branch = await branches.GetByIdAsync(branchId);
+        if (branch is null)
+        {
+            throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
+        }
+
+        if (branch.WarehouseOnly)
+        {
+            throw ServiceException.BadRequest(
+                $"La sucursal '{branch.Name}' es solo de almacén y no tiene cajas registradoras.");
+        }
+
+        var user = await users.GetByIdAsync(userId);
+        if (user is null)
+        {
+            throw ServiceException.NotFound($"No se encontró el usuario con ID '{userId}'.");
+        }
+
+        if (!string.Equals(user.Role, Roles.Cashier, StringComparison.OrdinalIgnoreCase))
+        {
+            throw ServiceException.BadRequest($"El usuario con ID '{userId}' no tiene rol de cajero.");
+        }
+
+        if (user.BranchId != branchId)
+        {
+            throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
+        }
+
+        var (unreconciledOrdersCount, lastReconciliationAt) =
+            await cashRegisterReconciliations.GetUnreconciledStatusAsync(branchId, userId);
+
+        return new CashRegisterReconciliationStatusResponse(
+            branchId,
+            userId,
+            unreconciledOrdersCount > 0,
+            unreconciledOrdersCount,
+            lastReconciliationAt);
+    }
+
     public async Task<CashRegisterReconciliationResponse> CreateReconciliationAsync(
         int branchId,
         int userId,
@@ -72,7 +119,14 @@ public class CashRegisterService(
             throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
         }
 
-        var expectedBalance = await cashRegisterReconciliations.GetBalanceAsync(branchId, userId);
+        var (unreconciledOrdersCount, expectedBalance) =
+            await cashRegisterReconciliations.GetUnreconciledSummaryAsync(branchId, userId);
+
+        if (unreconciledOrdersCount == 0)
+        {
+            throw ServiceException.BadRequest(
+                "No hay órdenes pendientes por reconciliar para este cajero.");
+        }
 
         var reconciliation = new CashRegisterReconciliation(
             id: 0,

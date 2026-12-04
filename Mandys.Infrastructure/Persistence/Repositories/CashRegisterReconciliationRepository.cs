@@ -2,20 +2,34 @@ using Mandys.Application.Services;
 using Mandys.Application.Services.Interfaces;
 using Mandys.Domain;
 using Mandys.Infrastructure.Persistence.Mappers;
+using Mandys.Infrastructure.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mandys.Infrastructure.Persistence.Repositories;
 
 public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICashRegisterReconciliationRepository
 {
-    public async Task<decimal> GetBalanceAsync(int branchId, int userId)
+    public async Task<(int UnreconciledOrdersCount, decimal UnreconciledAmount)> GetUnreconciledSummaryAsync(int branchId, int userId)
     {
-        var currentBalance = await db.CashRegisterTransactions
-            .AsNoTracking()
-            .Where(t => t.BranchId == branchId && t.UserId == userId)
-            .SumAsync(t => (decimal?)t.Amount);
+        var lastReconciliationAt = await GetLatestReconciliationAtAsync(branchId, userId);
+        var query = BuildUnreconciledSalesQuery(branchId, userId, lastReconciliationAt);
 
-        return Math.Round(currentBalance ?? 0m, 2, MidpointRounding.AwayFromZero);
+        var count = await query.CountAsync();
+        if (count == 0)
+        {
+            return (0, 0m);
+        }
+
+        var total = await query.SumAsync(t => (decimal?)t.Amount);
+        return (count, Math.Round(total ?? 0m, 2, MidpointRounding.AwayFromZero));
+    }
+
+    public async Task<(int UnreconciledOrdersCount, DateTime? LastReconciliationAt)> GetUnreconciledStatusAsync(int branchId, int userId)
+    {
+        var lastReconciliationAt = await GetLatestReconciliationAtAsync(branchId, userId);
+        var count = await BuildUnreconciledSalesQuery(branchId, userId, lastReconciliationAt).CountAsync();
+
+        return (count, lastReconciliationAt);
     }
 
     public async Task<CashRegisterReconciliation?> GetByIdAsync(int id)
@@ -76,5 +90,32 @@ public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICa
         await db.SaveChangesAsync();
 
         return record.ToDomain();
+    }
+
+    private Task<DateTime?> GetLatestReconciliationAtAsync(int branchId, int userId) =>
+        db.CashRegisterReconciliations
+            .AsNoTracking()
+            .Where(r => r.BranchId == branchId && r.UserId == userId)
+            .MaxAsync(r => (DateTime?)r.CreatedAt);
+
+    private IQueryable<CashRegisterTransactionRecord> BuildUnreconciledSalesQuery(
+        int branchId,
+        int userId,
+        DateTime? lastReconciliationAt)
+    {
+        var query = db.CashRegisterTransactions
+            .AsNoTracking()
+            .Where(t =>
+                t.BranchId == branchId &&
+                t.UserId == userId &&
+                t.Type == CashRegisterTransactionTypes.Sale &&
+                t.OrderId != null);
+
+        if (lastReconciliationAt.HasValue)
+        {
+            query = query.Where(t => t.CreatedAt > lastReconciliationAt.Value);
+        }
+
+        return query;
     }
 }

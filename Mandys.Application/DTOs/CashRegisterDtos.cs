@@ -30,6 +30,14 @@ public record CashRegisterReconciliationResponse(
     DateTime CreatedAt
 );
 
+public record CashRegisterReconciliationStatusResponse(
+    int BranchId,
+    int UserId,
+    bool NeedsReconciliation,
+    int UnreconciledOrdersCount,
+    DateTime? LastReconciliationAt
+);
+
 public static class CashRegisterDtoMapper
 {
     public static CashRegisterReconciliationResponse ToResponse(this CashRegisterReconciliation reconciliation) =>

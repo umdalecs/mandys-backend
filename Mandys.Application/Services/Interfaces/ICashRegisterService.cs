@@ -9,6 +9,12 @@ public interface ICashRegisterService
         string requesterRole,
         int? requesterBranchId);
 
+    Task<CashRegisterReconciliationStatusResponse> GetReconciliationStatusAsync(
+        int branchId,
+        int userId,
+        string requesterRole,
+        int? requesterBranchId);
+
     Task<CashRegisterReconciliationResponse> CreateReconciliationAsync(
         int branchId,
         int userId,

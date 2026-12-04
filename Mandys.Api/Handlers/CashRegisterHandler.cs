@@ -22,6 +22,9 @@ public class CashRegisterHandler : ICarterModule
                 Roles.OpChief));
 
         branchCashRegisterRoutes.MapGet("/cash-registers", GetBranchCashRegisters);
+        branchCashRegisterRoutes.MapGet(
+            "/cash-registers/{userId:int}/reconciliation/status",
+            GetBranchCashRegisterReconciliationStatus);
 
         var adminReconciliationRoutes = app.MapGroup("/branches/{branchId:int}")
             .WithTags("CashRegisters")
@@ -39,6 +42,9 @@ public class CashRegisterHandler : ICarterModule
             .RequireAuthorization(policy => policy.RequireRole(Roles.BranchChief));
 
         ownCashRegisterRoutes.MapGet("", GetOwnBranchCashRegisters);
+        ownCashRegisterRoutes.MapGet(
+            "/{userId:int}/reconciliation/status",
+            GetOwnBranchCashRegisterReconciliationStatus);
         ownCashRegisterRoutes.MapPost(
             "/{userId:int}/reconciliation",
             CreateOwnBranchCashRegisterReconciliation);
@@ -77,6 +83,46 @@ public class CashRegisterHandler : ICarterModule
 
             return Results.Ok(await cashRegisterService.GetBranchCashRegistersAsync(
                 userBranchId.Value, userRole, userBranchId));
+        }
+        catch (ServiceException ex)
+        {
+            return MapError(ex);
+        }
+    }
+
+    private static async Task<IResult> GetBranchCashRegisterReconciliationStatus(
+        int branchId,
+        int userId,
+        ClaimsPrincipal claimsPrincipal,
+        ICashRegisterService cashRegisterService)
+    {
+        try
+        {
+            var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            return Results.Ok(await cashRegisterService.GetReconciliationStatusAsync(
+                branchId, userId, userRole, userBranchId));
+        }
+        catch (ServiceException ex)
+        {
+            return MapError(ex);
+        }
+    }
+
+    private static async Task<IResult> GetOwnBranchCashRegisterReconciliationStatus(
+        int userId,
+        ClaimsPrincipal claimsPrincipal,
+        ICashRegisterService cashRegisterService)
+    {
+        try
+        {
+            var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            if (!userBranchId.HasValue)
+            {
+                throw ServiceException.BadRequest("El usuario actual no tiene una sucursal asignada.");
+            }
+
+            return Results.Ok(await cashRegisterService.GetReconciliationStatusAsync(
+                userBranchId.Value, userId, userRole, userBranchId));
         }
         catch (ServiceException ex)
         {
