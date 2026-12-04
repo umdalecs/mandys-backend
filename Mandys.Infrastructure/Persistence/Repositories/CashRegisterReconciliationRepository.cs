@@ -92,7 +92,7 @@ public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICa
         return record.ToDomain();
     }
 
-    private Task<DateTime?> GetLatestReconciliationAtAsync(int branchId, int userId) =>
+    public Task<DateTime?> GetLatestReconciliationAtAsync(int branchId, int userId) =>
         db.CashRegisterReconciliations
             .AsNoTracking()
             .Where(r => r.BranchId == branchId && r.UserId == userId)

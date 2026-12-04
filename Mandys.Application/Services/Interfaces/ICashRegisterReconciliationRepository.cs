@@ -12,6 +12,8 @@ public interface ICashRegisterReconciliationRepository
 
     Task<DateTime?> GetLatestReconciliationAtByBranchAsync(int branchId);
 
+    Task<DateTime?> GetLatestReconciliationAtAsync(int branchId, int userId);
+
     Task<CashRegisterReconciliation> AddAsync(CashRegisterReconciliation reconciliation);
 
     Task<CashRegisterReconciliation> ReconcileWithAdjustmentAsync(

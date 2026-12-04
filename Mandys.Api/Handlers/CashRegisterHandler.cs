@@ -25,6 +25,9 @@ public class CashRegisterHandler : ICarterModule
         branchCashRegisterRoutes.MapGet(
             "/cash-registers/{userId:int}/reconciliation/status",
             GetBranchCashRegisterReconciliationStatus);
+        branchCashRegisterRoutes.MapGet(
+            "/cash-registers/{userId:int}/orders",
+            GetBranchCashRegisterOrders);
 
         var adminReconciliationRoutes = app.MapGroup("/branches/{branchId:int}")
             .WithTags("CashRegisters")
@@ -45,6 +48,9 @@ public class CashRegisterHandler : ICarterModule
         ownCashRegisterRoutes.MapGet(
             "/{userId:int}/reconciliation/status",
             GetOwnBranchCashRegisterReconciliationStatus);
+        ownCashRegisterRoutes.MapGet(
+            "/{userId:int}/orders",
+            GetOwnBranchCashRegisterOrders);
         ownCashRegisterRoutes.MapPost(
             "/{userId:int}/reconciliation",
             CreateOwnBranchCashRegisterReconciliation);
@@ -123,6 +129,54 @@ public class CashRegisterHandler : ICarterModule
 
             return Results.Ok(await cashRegisterService.GetReconciliationStatusAsync(
                 userBranchId.Value, userId, userRole, userBranchId));
+        }
+        catch (ServiceException ex)
+        {
+            return MapError(ex);
+        }
+    }
+
+    private static async Task<IResult> GetBranchCashRegisterOrders(
+        int branchId,
+        int userId,
+        ClaimsPrincipal claimsPrincipal,
+        ICashRegisterService cashRegisterService,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? status = null,
+        [FromQuery] string? orderBy = null)
+    {
+        try
+        {
+            var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            return Results.Ok(await cashRegisterService.GetCashRegisterOrdersAsync(
+                branchId, userId, userRole, userBranchId, status, page, pageSize, orderBy));
+        }
+        catch (ServiceException ex)
+        {
+            return MapError(ex);
+        }
+    }
+
+    private static async Task<IResult> GetOwnBranchCashRegisterOrders(
+        int userId,
+        ClaimsPrincipal claimsPrincipal,
+        ICashRegisterService cashRegisterService,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? status = null,
+        [FromQuery] string? orderBy = null)
+    {
+        try
+        {
+            var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            if (!userBranchId.HasValue)
+            {
+                throw ServiceException.BadRequest("El usuario actual no tiene una sucursal asignada.");
+            }
+
+            return Results.Ok(await cashRegisterService.GetCashRegisterOrdersAsync(
+                userBranchId.Value, userId, userRole, userBranchId, status, page, pageSize, orderBy));
         }
         catch (ServiceException ex)
         {

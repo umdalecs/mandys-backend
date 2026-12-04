@@ -8,6 +8,7 @@ namespace Mandys.Application.Services.Implementations;
 
 public class CashRegisterService(
     ICashRegisterReconciliationRepository cashRegisterReconciliations,
+    IOrderRepository orders,
     IBranchRepository branches,
     IUserRepository users,
     IOptions<CashRegisterOptions> cashRegisterOptions) : ICashRegisterService
@@ -82,6 +83,86 @@ public class CashRegisterService(
             unreconciledOrdersCount > 0,
             unreconciledOrdersCount,
             lastReconciliationAt);
+    }
+
+    public async Task<PagedOrdersResponse> GetCashRegisterOrdersAsync(
+        int branchId,
+        int userId,
+        string requesterRole,
+        int? requesterBranchId,
+        string? status,
+        int page,
+        int pageSize,
+        string? orderBy)
+    {
+        EnsureBranchAccess(branchId, requesterRole, requesterBranchId);
+
+        var branch = await branches.GetByIdAsync(branchId);
+        if (branch is null)
+        {
+            throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
+        }
+
+        if (branch.WarehouseOnly)
+        {
+            throw ServiceException.BadRequest(
+                $"La sucursal '{branch.Name}' es solo de almacén y no tiene cajas registradoras.");
+        }
+
+        var user = await users.GetByIdAsync(userId);
+        if (user is null)
+        {
+            throw ServiceException.NotFound($"No se encontró el usuario con ID '{userId}'.");
+        }
+
+        if (!string.Equals(user.Role, Roles.Cashier, StringComparison.OrdinalIgnoreCase))
+        {
+            throw ServiceException.BadRequest($"El usuario con ID '{userId}' no tiene rol de cajero.");
+        }
+
+        if (user.BranchId != branchId)
+        {
+            throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && !OrderStatuses.IsValid(status))
+        {
+            throw ServiceException.BadRequest(
+                $"El estatus '{status}' no es válido. Valores permitidos: {string.Join(", ", OrderStatuses.All)}.");
+        }
+
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 20;
+        if (pageSize > 100) pageSize = 100;
+
+        DateTime? paidAtMax = null;
+        if (string.Equals(requesterRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase))
+        {
+            paidAtMax = await cashRegisterReconciliations.GetLatestReconciliationAtAsync(branchId, userId);
+            if (!paidAtMax.HasValue)
+            {
+                return new PagedOrdersResponse(0, page, pageSize, 0, []);
+            }
+        }
+
+        var (totalCount, items) = await orders.SearchAsync(
+            branchId: branchId,
+            createdByUserId: null,
+            status: status,
+            page: page,
+            pageSize: pageSize,
+            orderBy: orderBy,
+            paidByCashRegisterUserId: userId,
+            paidAtMax: paidAtMax);
+
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedOrdersResponse(
+            totalCount,
+            page,
+            pageSize,
+            totalPages,
+            items.Select(o => o.ToResponse()).ToList());
     }
 
     public async Task<CashRegisterReconciliationResponse> CreateReconciliationAsync(

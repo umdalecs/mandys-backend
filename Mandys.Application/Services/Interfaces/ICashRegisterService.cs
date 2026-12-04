@@ -15,6 +15,16 @@ public interface ICashRegisterService
         string requesterRole,
         int? requesterBranchId);
 
+    Task<PagedOrdersResponse> GetCashRegisterOrdersAsync(
+        int branchId,
+        int userId,
+        string requesterRole,
+        int? requesterBranchId,
+        string? status,
+        int page,
+        int pageSize,
+        string? orderBy);
+
     Task<CashRegisterReconciliationResponse> CreateReconciliationAsync(
         int branchId,
         int userId,

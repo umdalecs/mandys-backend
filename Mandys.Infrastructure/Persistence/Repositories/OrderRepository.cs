@@ -277,7 +277,9 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         int pageSize,
         string? orderBy,
         DateTime? createdAtMax = null,
-        DateTime? includeCompletedSince = null)
+        DateTime? includeCompletedSince = null,
+        int? paidByCashRegisterUserId = null,
+        DateTime? paidAtMax = null)
     {
         var query = BuildDetailQuery();
 
@@ -296,6 +298,21 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             query = query.Where(o =>
                 o.CreatedByUserId == createdByUserId.Value ||
                 o.CustomerId == createdByUserId.Value);
+        }
+
+        if (paidByCashRegisterUserId.HasValue)
+        {
+            query = query.Where(o =>
+                o.CashRegisterTransaction != null &&
+                o.CashRegisterTransaction.Type == CashRegisterTransactionTypes.Sale &&
+                o.CashRegisterTransaction.UserId == paidByCashRegisterUserId.Value);
+        }
+
+        if (paidAtMax.HasValue)
+        {
+            query = query.Where(o =>
+                o.CashRegisterTransaction != null &&
+                o.CashRegisterTransaction.CreatedAt <= paidAtMax.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(status) && OrderStatuses.IsValid(status))
