@@ -44,7 +44,8 @@ public record OrderDishLineResponse(
     string Name,
     decimal Quantity,
     decimal UnitPrice,
-    decimal Subtotal
+    decimal Subtotal,
+    IReadOnlyList<OrderProductLineResponse> Products
 );
 
 public record OrderComboLineResponse(
@@ -52,7 +53,9 @@ public record OrderComboLineResponse(
     string Name,
     decimal Quantity,
     decimal UnitPrice,
-    decimal Subtotal
+    decimal Subtotal,
+    IReadOnlyList<OrderDishLineResponse> Dishes,
+    IReadOnlyList<OrderProductLineResponse> Products
 );
 
 public record OrderResponse(
@@ -119,12 +122,7 @@ public static class OrderDtoMapper
                     p.Quantity * p.UnitPrice))
                 .ToList(),
             order.Dishes
-                .Select(d => new OrderDishLineResponse(
-                    d.Dish.Id,
-                    d.Dish.Name,
-                    d.Quantity,
-                    d.UnitPrice,
-                    d.Quantity * d.UnitPrice))
+                .Select(d => ToDishLineResponse(d.Dish, d.Quantity, d.UnitPrice))
                 .ToList(),
             order.Combos
                 .Select(c => new OrderComboLineResponse(
@@ -132,9 +130,37 @@ public static class OrderDtoMapper
                     c.Combo.Name,
                     c.Quantity,
                     c.UnitPrice,
-                    c.Quantity * c.UnitPrice))
+                    c.Quantity * c.UnitPrice,
+                    c.Combo.Dishes
+                        .Select(d => ToDishLineResponse(d.Dish, d.Quantity, d.Dish.Price))
+                        .ToList(),
+                    c.Combo.Products
+                        .Select(p => ToProductLineResponse(p.Product, p.Quantity))
+                        .ToList()))
                 .ToList(),
             order.CreatedAt);
+
+    private static OrderProductLineResponse ToProductLineResponse(Product product, decimal quantity)
+    {
+        var unitPrice = product.SalePrice ?? 0m;
+        return new OrderProductLineResponse(
+            product.Id,
+            product.Description,
+            quantity,
+            unitPrice,
+            quantity * unitPrice);
+    }
+
+    private static OrderDishLineResponse ToDishLineResponse(Dish dish, decimal quantity, decimal unitPrice) =>
+        new(
+            dish.Id,
+            dish.Name,
+            quantity,
+            unitPrice,
+            quantity * unitPrice,
+            dish.Recipe
+                .Select(r => ToProductLineResponse(r.Product, r.Quantity))
+                .ToList());
 
     private static string FormatFullName(User user) =>
         string.IsNullOrWhiteSpace(user.MotherLastName)

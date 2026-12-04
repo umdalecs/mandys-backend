@@ -369,6 +369,7 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
     private IQueryable<OrderRecord> BuildDetailQuery() =>
         db.Orders
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(o => o.Branch)
             .Include(o => o.CreatedByUser)
             .Include(o => o.Customer)
@@ -377,6 +378,16 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             .ThenInclude(l => l.Product)
             .Include(o => o.OrderDishes.OrderBy(l => l.Id))
             .ThenInclude(l => l.Dish)
+            .ThenInclude(d => d.DishProducts.OrderBy(dp => dp.Id))
+            .ThenInclude(dp => dp.Product)
             .Include(o => o.OrderCombos.OrderBy(l => l.Id))
-            .ThenInclude(l => l.Combo);
+            .ThenInclude(l => l.Combo)
+            .ThenInclude(c => c.ComboDishes.OrderBy(cd => cd.Id))
+            .ThenInclude(cd => cd.Dish)
+            .ThenInclude(d => d.DishProducts.OrderBy(dp => dp.Id))
+            .ThenInclude(dp => dp.Product)
+            .Include(o => o.OrderCombos.OrderBy(l => l.Id))
+            .ThenInclude(l => l.Combo)
+            .ThenInclude(c => c.ComboProducts.OrderBy(cp => cp.Id))
+            .ThenInclude(cp => cp.Product);
 }
