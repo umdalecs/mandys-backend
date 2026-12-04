@@ -1,13 +1,16 @@
+using Mandys.Application.Configuration;
 using Mandys.Application.DTOs;
 using Mandys.Application.Services.Interfaces;
 using Mandys.Domain;
+using Microsoft.Extensions.Options;
 
 namespace Mandys.Application.Services.Implementations;
 
 public class CashRegisterService(
     ICashRegisterReconciliationRepository cashRegisterReconciliations,
     IBranchRepository branches,
-    IUserRepository users) : ICashRegisterService
+    IUserRepository users,
+    IOptions<CashRegisterOptions> cashRegisterOptions) : ICashRegisterService
 {
     public async Task<IReadOnlyList<CashRegisterResponse>> GetBranchCashRegistersAsync(
         int branchId,
@@ -119,7 +122,7 @@ public class CashRegisterService(
             throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
         }
 
-        var (unreconciledOrdersCount, expectedBalance) =
+        var (unreconciledOrdersCount, unreconciledAmount) =
             await cashRegisterReconciliations.GetUnreconciledSummaryAsync(branchId, userId);
 
         if (unreconciledOrdersCount == 0)
@@ -127,6 +130,18 @@ public class CashRegisterService(
             throw ServiceException.BadRequest(
                 "No hay órdenes pendientes por reconciliar para este cajero.");
         }
+
+        var baseBalance = cashRegisterOptions.Value.BaseBalance;
+        if (baseBalance < 0)
+        {
+            throw ServiceException.BadRequest(
+                "El balance base configurado para la caja no puede ser negativo.");
+        }
+
+        var expectedBalance = Math.Round(
+            unreconciledAmount + baseBalance,
+            2,
+            MidpointRounding.AwayFromZero);
 
         var reconciliation = new CashRegisterReconciliation(
             id: 0,
