@@ -18,6 +18,7 @@ public class UserRepository(ApplicationDbContext db) : IUserRepository
     {
         var normalized = email.Trim().ToLowerInvariant();
         var record = await db.Users
+            .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
         return record?.ToDomain();
     }

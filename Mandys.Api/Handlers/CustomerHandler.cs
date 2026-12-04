@@ -25,6 +25,13 @@ public class CustomerHandler : ICarterModule
                 Roles.BranchChief,
                 Roles.OpChief));
 
+        customerRoutes.MapGet("/by-email", GetCustomerByEmail)
+            .RequireAuthorization(policy => policy.RequireRole(
+                Roles.Administrator,
+                Roles.Cashier,
+                Roles.BranchChief,
+                Roles.OpChief));
+
         customerRoutes.MapGet("/{id:int}", GetCustomerById)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
@@ -54,6 +61,20 @@ public class CustomerHandler : ICarterModule
         [FromQuery] string? orderBy = null)
     {
         return Results.Ok(await customerService.GetCustomersAsync(page, pageSize, search, email, orderBy));
+    }
+
+    private static async Task<IResult> GetCustomerByEmail(
+        [FromQuery] string? email,
+        ICustomerService customerService)
+    {
+        try
+        {
+            return Results.Ok(await customerService.GetByEmailAsync(email ?? string.Empty));
+        }
+        catch (ServiceException ex)
+        {
+            return MapCustomerError(ex);
+        }
     }
 
     private static async Task<IResult> GetCustomerById(

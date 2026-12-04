@@ -8,6 +8,8 @@ public interface ICustomerService
 
     Task<CustomerResponse> GetByIdAsync(int id);
 
+    Task<CustomerResponse> GetByEmailAsync(string email);
+
     Task<CustomerResponse> RegisterAsync(RegisterCustomerRequest request);
 
     Task<CustomerResponse> UpdateAsync(int id, UpdateCustomerRequest request);

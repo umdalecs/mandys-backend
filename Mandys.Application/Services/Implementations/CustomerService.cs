@@ -55,6 +55,19 @@ public class CustomerService(
         return user.ToCustomerResponse();
     }
 
+    public async Task<CustomerResponse> GetByEmailAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw ServiceException.BadRequest("El correo es obligatorio.");
+
+        var normalized = email.Trim().ToLowerInvariant();
+        var user = await users.FindByEmailAsync(normalized);
+        if (user is null || !string.Equals(user.Role, Roles.Customer, StringComparison.OrdinalIgnoreCase))
+            throw ServiceException.NotFound($"No se encontró el cliente con correo '{normalized}'.");
+
+        return user.ToCustomerResponse();
+    }
+
     public async Task<CustomerResponse> UpdateAsync(int id, UpdateCustomerRequest request)
     {
         var user = await users.GetByIdAsync(id);
