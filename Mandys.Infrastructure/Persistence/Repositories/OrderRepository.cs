@@ -184,6 +184,7 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         }
 
         orderRecord.Status = order.Status;
+        orderRecord.PointsEarned = order.PointsEarned;
         await db.SaveChangesAsync();
 
         if (historyLines.Count > 0)

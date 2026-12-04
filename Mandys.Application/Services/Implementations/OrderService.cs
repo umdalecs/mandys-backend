@@ -83,13 +83,6 @@ public class OrderService(
             requiredByProductId,
             deduct: !isCustomer);
 
-        var pointsPercentage = loyaltyOptions.Value.PointsPercentage;
-        if (pointsPercentage < 0)
-        {
-            throw ServiceException.BadRequest(
-                "El porcentaje de puntos configurado no puede ser negativo.");
-        }
-
         var pointsToSpend = Math.Round(request.PointsToSpend ?? 0m, 2, MidpointRounding.AwayFromZero);
         if (pointsToSpend < 0)
         {
@@ -137,10 +130,6 @@ public class OrderService(
 
         var totalAmount = subtotalAfterDiscount - pointsToSpend;
 
-        var pointsEarned = customer is not null
-            ? Order.CalculatePoints(totalAmount, pointsPercentage)
-            : 0m;
-
         if (isCustomer)
         {
             var pendingOrder = new Order(
@@ -151,7 +140,7 @@ public class OrderService(
                 orderDishes,
                 orderCombos,
                 customer: customer,
-                pointsEarned: pointsEarned,
+                pointsEarned: 0m,
                 pointsSpent: pointsToSpend,
                 status: OrderStatuses.PendingPayment,
                 discountPercentage: discountPercentage,
@@ -160,6 +149,17 @@ public class OrderService(
             var createdPending = await orders.CreatePendingAsync(pendingOrder);
             return createdPending.ToResponse();
         }
+
+        var pointsPercentage = loyaltyOptions.Value.PointsPercentage;
+        if (pointsPercentage < 0)
+        {
+            throw ServiceException.BadRequest(
+                "El porcentaje de puntos configurado no puede ser negativo.");
+        }
+
+        var pointsEarned = customer is not null
+            ? Order.CalculatePoints(totalAmount, pointsPercentage)
+            : 0m;
 
         var (amountPaid, changeAmount) = ResolveCashPayment(request.AmountPaid, totalAmount);
 
@@ -237,7 +237,18 @@ public class OrderService(
             requiredByProductId,
             deduct: true);
 
-        order.MarkAsPaid(amountPaid);
+        var pointsPercentage = loyaltyOptions.Value.PointsPercentage;
+        if (pointsPercentage < 0)
+        {
+            throw ServiceException.BadRequest(
+                "El porcentaje de puntos configurado no puede ser negativo.");
+        }
+
+        var pointsEarned = order.Customer is not null
+            ? Order.CalculatePoints(order.TotalAmount, pointsPercentage)
+            : 0m;
+
+        order.MarkAsPaid(amountPaid, pointsEarned);
 
         var paid = await orders.PayWithStockDeductionAsync(order, cashier, updatedStorages, historyLines);
         await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(paid.Branch.Id);

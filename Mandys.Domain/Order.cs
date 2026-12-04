@@ -164,6 +164,11 @@ public class Order
             {
                 throw new ArgumentException("Pending payment orders cannot include AmountPaid or ChangeAmount.");
             }
+
+            if (pointsEarned > 0)
+            {
+                throw new ArgumentException("Pending payment orders cannot have PointsEarned.", nameof(pointsEarned));
+            }
         }
         else if (amountPaid.HasValue)
         {
@@ -211,11 +216,21 @@ public class Order
         UpdatedAt = updatedAt ?? DateTime.UtcNow;
     }
 
-    public void MarkAsPaid(decimal amountPaid)
+    public void MarkAsPaid(decimal amountPaid, decimal pointsEarned = 0m)
     {
         if (Status != OrderStatuses.PendingPayment)
         {
             throw new InvalidOperationException("Only orders pending payment can be paid.");
+        }
+
+        if (pointsEarned < 0)
+        {
+            throw new ArgumentException("PointsEarned cannot be negative.", nameof(pointsEarned));
+        }
+
+        if (Customer is null && pointsEarned > 0)
+        {
+            throw new ArgumentException("Cannot award points without an associated customer.", nameof(pointsEarned));
         }
 
         var normalizedAmountPaid = Math.Round(amountPaid, 2, MidpointRounding.AwayFromZero);
@@ -226,6 +241,7 @@ public class Order
 
         AmountPaid = normalizedAmountPaid;
         ChangeAmount = Math.Round(normalizedAmountPaid - TotalAmount, 2, MidpointRounding.AwayFromZero);
+        PointsEarned = Math.Round(pointsEarned, 2, MidpointRounding.AwayFromZero);
         Status = OrderStatuses.InPreparation;
     }
 
