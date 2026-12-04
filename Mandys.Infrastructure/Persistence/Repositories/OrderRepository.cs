@@ -30,7 +30,9 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             order.Status,
             order.CompletedAt,
             order.AmountPaid,
-            order.ChangeAmount);
+            order.ChangeAmount,
+            order.DiscountPercentage,
+            order.DiscountAmount);
     }
 
     public async Task<Order> CreateWithStockDeductionAsync(
@@ -135,7 +137,9 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             order.Status,
             order.CompletedAt,
             order.AmountPaid,
-            order.ChangeAmount);
+            order.ChangeAmount,
+            order.DiscountPercentage,
+            order.DiscountAmount);
     }
 
     public async Task<Order> PayWithStockDeductionAsync(
@@ -250,7 +254,9 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             order.Status,
             order.CompletedAt,
             order.AmountPaid,
-            order.ChangeAmount);
+            order.ChangeAmount,
+            order.DiscountPercentage,
+            order.DiscountAmount);
     }
 
     public async Task<Order?> GetByIdAsync(int id)

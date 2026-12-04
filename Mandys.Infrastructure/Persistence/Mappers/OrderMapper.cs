@@ -21,7 +21,9 @@ internal static class OrderMapper
             record.Status,
             record.CompletedAt,
             record.CashRegisterTransaction?.AmountPaid,
-            record.CashRegisterTransaction?.ChangeAmount);
+            record.CashRegisterTransaction?.ChangeAmount,
+            record.DiscountPercentage,
+            record.DiscountAmount);
 
     internal static OrderRecord ToRecord(this Order order) =>
         new()
@@ -32,6 +34,8 @@ internal static class OrderMapper
             Status = order.Status,
             CompletedAt = order.CompletedAt,
             SubtotalAmount = order.SubtotalAmount,
+            DiscountPercentage = order.DiscountPercentage,
+            DiscountAmount = order.DiscountAmount,
             PointsSpent = order.PointsSpent,
             TotalAmount = order.TotalAmount,
             PointsEarned = order.PointsEarned,

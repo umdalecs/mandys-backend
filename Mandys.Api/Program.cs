@@ -22,6 +22,7 @@ builder.ConfigureCombos();
 builder.ConfigureMenu();
 builder.ConfigureOrders();
 builder.ConfigureCashRegisters();
+builder.ConfigureEmployeeDiscount();
 builder.ConfigureLogs();
 
 const string FrontendCorsPolicy = "Frontend";

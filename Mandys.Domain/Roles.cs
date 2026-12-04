@@ -14,6 +14,9 @@ public static class Roles
     public static readonly IReadOnlyList<string> All = [
         Administrator, OpChief, CentralWarehouseChief, WarehouseChief, Cashier, Customer, KitchenChief, BranchChief];
 
+    public static readonly string[] Employees = [
+        Administrator, OpChief, CentralWarehouseChief, WarehouseChief, Cashier, KitchenChief, BranchChief];
+
     public static bool IsValid(string? role) =>
         !string.IsNullOrWhiteSpace(role) && All.Contains(role, StringComparer.OrdinalIgnoreCase);
 

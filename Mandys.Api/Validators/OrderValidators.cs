@@ -103,6 +103,11 @@ public class CreateOrderRequestValidator : AbstractValidator<CreateOrderRequest>
             .Must(a => Math.Round(a!.Value, 2) == a.Value)
             .When(x => x.AmountPaid.HasValue)
             .WithMessage("El monto pagado en efectivo no puede tener más de 2 decimales.");
+
+        RuleFor(x => x.EmployeeDiscountCode)
+            .MaximumLength(32)
+            .When(x => !string.IsNullOrWhiteSpace(x.EmployeeDiscountCode))
+            .WithMessage("El código de descuento de empleado no puede superar los 32 caracteres.");
     }
 }
 

@@ -24,6 +24,10 @@ public class OrderRecord : Record
     [Required]
     public decimal SubtotalAmount { get; set; }
     [Required]
+    public decimal DiscountPercentage { get; set; } = 0m;
+    [Required]
+    public decimal DiscountAmount { get; set; } = 0m;
+    [Required]
     public decimal PointsSpent { get; set; } = 0m;
     [Required]
     public decimal TotalAmount { get; set; }

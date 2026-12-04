@@ -25,6 +25,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<OrderComboRecord> OrderCombos { get; set; }
     public DbSet<CashRegisterTransactionRecord> CashRegisterTransactions { get; set; }
     public DbSet<CashRegisterReconciliationRecord> CashRegisterReconciliations { get; set; }
+    public DbSet<EmployeeDiscountCodeRecord> EmployeeDiscountCodes { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<LogRecord> Logs { get; set; }
 
@@ -224,6 +225,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.Property(o => o.Status)
                 .HasDefaultValue(OrderStatuses.InPreparation);
 
+            entity.Property(o => o.DiscountPercentage)
+                .HasDefaultValue(0m);
+
+            entity.Property(o => o.DiscountAmount)
+                .HasDefaultValue(0m);
+
             entity.HasIndex(o => o.BranchId);
             entity.HasIndex(o => o.CreatedByUserId);
             entity.HasIndex(o => o.CustomerId);
@@ -337,6 +344,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(dr => dr.Status);
             entity.HasIndex(dr => dr.CreatedAt);
             entity.HasIndex(dr => dr.AdjustmentTransactionId).IsUnique();
+        });
+
+        modelBuilder.Entity<EmployeeDiscountCodeRecord>(entity =>
+        {
+            entity.HasIndex(c => c.Code);
+            entity.HasIndex(c => c.ExpiresAt);
         });
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

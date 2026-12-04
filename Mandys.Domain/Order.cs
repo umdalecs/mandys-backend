@@ -27,6 +27,8 @@ public class Order
     public string Status { get; private set; }
     public DateTime? CompletedAt { get; private set; }
     public decimal SubtotalAmount { get; private set; }
+    public decimal DiscountPercentage { get; private set; }
+    public decimal DiscountAmount { get; private set; }
     public decimal PointsSpent { get; private set; }
     public decimal TotalAmount { get; private set; }
     public decimal PointsEarned { get; private set; }
@@ -53,7 +55,9 @@ public class Order
         string status = OrderStatuses.InPreparation,
         DateTime? completedAt = null,
         decimal? amountPaid = null,
-        decimal? changeAmount = null)
+        decimal? changeAmount = null,
+        decimal discountPercentage = 0m,
+        decimal? discountAmount = null)
     {
         ArgumentNullException.ThrowIfNull(branch);
         ArgumentNullException.ThrowIfNull(createdByUser);
@@ -127,13 +131,30 @@ public class Order
             dishList.Sum(d => d.Quantity * d.UnitPrice) +
             comboList.Sum(c => c.Quantity * c.UnitPrice);
 
-        var normalizedPointsSpent = Math.Round(pointsSpent, 2, MidpointRounding.AwayFromZero);
-        if (normalizedPointsSpent > subtotalAmount)
+        var normalizedDiscountPercentage = Math.Round(discountPercentage, 2, MidpointRounding.AwayFromZero);
+        if (normalizedDiscountPercentage < 0m || normalizedDiscountPercentage > 100m)
         {
-            throw new ArgumentException("PointsSpent cannot exceed the order subtotal.", nameof(pointsSpent));
+            throw new ArgumentException("DiscountPercentage must be between 0 and 100.", nameof(discountPercentage));
         }
 
-        var totalAmount = subtotalAmount - normalizedPointsSpent;
+        var normalizedDiscountAmount = discountAmount.HasValue
+            ? Math.Round(discountAmount.Value, 2, MidpointRounding.AwayFromZero)
+            : Math.Round(subtotalAmount * (normalizedDiscountPercentage / 100m), 2, MidpointRounding.AwayFromZero);
+
+        if (normalizedDiscountAmount < 0m || normalizedDiscountAmount > subtotalAmount)
+        {
+            throw new ArgumentException("DiscountAmount must be between 0 and the order subtotal.", nameof(discountAmount));
+        }
+
+        var subtotalAfterDiscount = subtotalAmount - normalizedDiscountAmount;
+
+        var normalizedPointsSpent = Math.Round(pointsSpent, 2, MidpointRounding.AwayFromZero);
+        if (normalizedPointsSpent > subtotalAfterDiscount)
+        {
+            throw new ArgumentException("PointsSpent cannot exceed the discounted order subtotal.", nameof(pointsSpent));
+        }
+
+        var totalAmount = subtotalAfterDiscount - normalizedPointsSpent;
 
         decimal? normalizedAmountPaid = null;
         decimal? normalizedChangeAmount = null;
@@ -179,6 +200,8 @@ public class Order
         Dishes = dishList;
         Combos = comboList;
         SubtotalAmount = subtotalAmount;
+        DiscountPercentage = normalizedDiscountPercentage;
+        DiscountAmount = normalizedDiscountAmount;
         PointsSpent = normalizedPointsSpent;
         TotalAmount = totalAmount;
         PointsEarned = Math.Round(pointsEarned, 2, MidpointRounding.AwayFromZero);

@@ -23,7 +23,8 @@ public record CreateOrderRequest(
     IReadOnlyList<CreateOrderComboLineRequest>? Combos = null,
     int? CustomerId = null,
     decimal? PointsToSpend = null,
-    decimal? AmountPaid = null
+    decimal? AmountPaid = null,
+    string? EmployeeDiscountCode = null
 );
 
 public record PayOrderRequest(
@@ -66,6 +67,8 @@ public record OrderResponse(
     string Status,
     DateTime? CompletedAt,
     decimal SubtotalAmount,
+    decimal DiscountPercentage,
+    decimal DiscountAmount,
     decimal PointsSpent,
     decimal TotalAmount,
     decimal PointsEarned,
@@ -100,6 +103,8 @@ public static class OrderDtoMapper
             order.Status,
             order.CompletedAt,
             order.SubtotalAmount,
+            order.DiscountPercentage,
+            order.DiscountAmount,
             order.PointsSpent,
             order.TotalAmount,
             order.PointsEarned,

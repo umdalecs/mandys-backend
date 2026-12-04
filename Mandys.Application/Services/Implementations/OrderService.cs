@@ -15,6 +15,7 @@ public class OrderService(
     IComboRepository combos,
     IBranchStorageRepository branchStorages,
     ICashRegisterReconciliationRepository cashRegisterReconciliations,
+    IEmployeeDiscountService employeeDiscountService,
     IKitchenOrderNotifier kitchenOrderNotifier,
     IOptions<LoyaltyOptions> loyaltyOptions) : IOrderService
 {
@@ -115,13 +116,26 @@ public class OrderService(
             orderDishes.Sum(d => d.Quantity * d.UnitPrice) +
             orderCombos.Sum(c => c.Quantity * c.UnitPrice);
 
-        if (pointsToSpend > subtotalAmount)
+        var discountPercentage = 0m;
+        if (!string.IsNullOrWhiteSpace(request.EmployeeDiscountCode))
         {
-            throw ServiceException.BadRequest(
-                $"Los puntos a utilizar ({pointsToSpend}) no pueden superar el subtotal del pedido ({subtotalAmount}).");
+            discountPercentage = await employeeDiscountService.ValidateAndGetDiscountPercentageAsync(
+                request.EmployeeDiscountCode);
         }
 
-        var totalAmount = subtotalAmount - pointsToSpend;
+        var discountAmount = Math.Round(
+            subtotalAmount * (discountPercentage / 100m),
+            2,
+            MidpointRounding.AwayFromZero);
+        var subtotalAfterDiscount = subtotalAmount - discountAmount;
+
+        if (pointsToSpend > subtotalAfterDiscount)
+        {
+            throw ServiceException.BadRequest(
+                $"Los puntos a utilizar ({pointsToSpend}) no pueden superar el subtotal con descuento del pedido ({subtotalAfterDiscount}).");
+        }
+
+        var totalAmount = subtotalAfterDiscount - pointsToSpend;
 
         var pointsEarned = customer is not null
             ? Order.CalculatePoints(totalAmount, pointsPercentage)
@@ -139,7 +153,9 @@ public class OrderService(
                 customer: customer,
                 pointsEarned: pointsEarned,
                 pointsSpent: pointsToSpend,
-                status: OrderStatuses.PendingPayment);
+                status: OrderStatuses.PendingPayment,
+                discountPercentage: discountPercentage,
+                discountAmount: discountAmount);
 
             var createdPending = await orders.CreatePendingAsync(pendingOrder);
             return createdPending.ToResponse();
@@ -159,7 +175,9 @@ public class OrderService(
             pointsSpent: pointsToSpend,
             status: OrderStatuses.InPreparation,
             amountPaid: amountPaid,
-            changeAmount: changeAmount);
+            changeAmount: changeAmount,
+            discountPercentage: discountPercentage,
+            discountAmount: discountAmount);
 
         var created = await orders.CreateWithStockDeductionAsync(order, updatedStorages, historyLines);
         await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(created.Branch.Id);
