@@ -90,8 +90,27 @@ public class BranchStorageService(
             throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.Folio))
+        {
+            throw ServiceException.BadRequest("El folio es obligatorio.");
+        }
+
         var normalizedFolio = request.Folio.Trim();
+        if (normalizedFolio.Length > 50)
+        {
+            throw ServiceException.BadRequest("El folio no puede superar los 50 caracteres.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.SupplierName))
+        {
+            throw ServiceException.BadRequest("El nombre del proveedor es obligatorio.");
+        }
+
         var normalizedSupplierName = request.SupplierName.Trim();
+        if (normalizedSupplierName.Length > 150)
+        {
+            throw ServiceException.BadRequest("El nombre del proveedor no puede superar los 150 caracteres.");
+        }
         if (await branchStorages.ExistsHistoryByFolioAsync(branchId, normalizedFolio))
         {
             throw ServiceException.Conflict(
@@ -184,7 +203,16 @@ public class BranchStorageService(
             throw ServiceException.NotFound($"No se encontró la sucursal con ID '{branchId}'.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            throw ServiceException.BadRequest("El motivo de salida es obligatorio.");
+        }
+
         var normalizedReason = request.Reason.Trim();
+        if (normalizedReason.Length > 255)
+        {
+            throw ServiceException.BadRequest("El motivo de salida no puede superar los 255 caracteres.");
+        }
 
         if (request.Products is null || request.Products.Count == 0)
         {
