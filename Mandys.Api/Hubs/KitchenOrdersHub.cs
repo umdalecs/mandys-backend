@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Mandys.Api.Hubs;
 
-[Authorize(Roles = Roles.KitchenChief)]
+[Authorize(Roles = $"{Roles.KitchenChief},{Roles.Cashier}")]
 public class KitchenOrdersHub : Hub<IKitchenOrdersClient>
 {
     public static string BranchGroup(int branchId) => $"branch:{branchId}";
