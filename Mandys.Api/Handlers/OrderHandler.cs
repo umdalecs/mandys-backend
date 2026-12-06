@@ -72,7 +72,7 @@ public class OrderHandler : ICarterModule
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.KitchenChief));
 
-        orderRoutes.MapDelete("/{orderId:int}/cancel", CancelOrder)
+        orderRoutes.MapPatch("/{orderId:int}/cancel", CancelOrder)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.KitchenChief));
     }
