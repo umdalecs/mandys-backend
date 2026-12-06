@@ -225,6 +225,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.Property(o => o.Status)
                 .HasDefaultValue(OrderStatuses.InPreparation);
 
+            entity.Property(o => o.IsDelayed)
+                .HasDefaultValue(false);
+
             entity.Property(o => o.DiscountPercentage)
                 .HasDefaultValue(0m);
 

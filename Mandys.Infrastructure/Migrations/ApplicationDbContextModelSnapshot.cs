@@ -899,6 +899,12 @@ namespace Mandys.Infrastructure.Migrations
                         .HasDefaultValue(0m)
                         .HasColumnName("discount_percentage");
 
+                    b.Property<bool>("IsDelayed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_delayed");
+
                     b.Property<decimal>("PointsEarned")
                         .HasColumnType("numeric")
                         .HasColumnName("points_earned");

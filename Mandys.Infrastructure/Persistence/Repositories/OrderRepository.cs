@@ -32,7 +32,8 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             order.AmountPaid,
             order.ChangeAmount,
             order.DiscountPercentage,
-            order.DiscountAmount);
+            order.DiscountAmount,
+            order.IsDelayed);
     }
 
     public async Task<Order> CreateWithStockDeductionAsync(
@@ -139,7 +140,8 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             order.AmountPaid,
             order.ChangeAmount,
             order.DiscountPercentage,
-            order.DiscountAmount);
+            order.DiscountAmount,
+            order.IsDelayed);
     }
 
     public async Task<Order> PayWithStockDeductionAsync(
@@ -257,7 +259,8 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             order.AmountPaid,
             order.ChangeAmount,
             order.DiscountPercentage,
-            order.DiscountAmount);
+            order.DiscountAmount,
+            order.IsDelayed);
     }
 
     public async Task<Order?> GetByIdAsync(int id)
@@ -286,13 +289,19 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         DateTime? createdAtMax = null,
         DateTime? includeCompletedSince = null,
         int? paidByCashRegisterUserId = null,
-        DateTime? paidAtMax = null)
+        DateTime? paidAtMax = null,
+        bool? isDelayed = null)
     {
         var query = BuildDetailQuery();
 
         if (branchId.HasValue)
         {
             query = query.Where(o => o.BranchId == branchId.Value);
+        }
+
+        if (isDelayed.HasValue)
+        {
+            query = query.Where(o => o.IsDelayed == isDelayed.Value);
         }
 
         if (createdAtMax.HasValue)
@@ -362,9 +371,43 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         }
 
         record.Status = order.Status;
+        record.IsDelayed = order.IsDelayed;
         record.CompletedAt = order.CompletedAt;
 
         await db.SaveChangesAsync();
+    }
+
+    public async Task<bool> RemoveAsync(int id)
+    {
+        var record = await db.Orders
+            .Include(o => o.OrderProducts)
+            .Include(o => o.OrderDishes)
+            .Include(o => o.OrderCombos)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (record is null)
+        {
+            return false;
+        }
+
+        foreach (var line in record.OrderProducts.ToList())
+        {
+            db.OrderProducts.Remove(line);
+        }
+
+        foreach (var line in record.OrderDishes.ToList())
+        {
+            db.OrderDishes.Remove(line);
+        }
+
+        foreach (var line in record.OrderCombos.ToList())
+        {
+            db.OrderCombos.Remove(line);
+        }
+
+        db.Orders.Remove(record);
+        await db.SaveChangesAsync();
+        return true;
     }
 
     private IQueryable<OrderRecord> BuildDetailQuery() =>

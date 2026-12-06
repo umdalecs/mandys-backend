@@ -20,6 +20,8 @@ public class OrderRecord : Record
     [Required]
     [MaxLength(30)]
     public string Status { get; set; } = OrderStatuses.InPreparation;
+    [Required]
+    public bool IsDelayed { get; set; } = false;
     public DateTime? CompletedAt { get; set; }
     [Required]
     public decimal SubtotalAmount { get; set; }

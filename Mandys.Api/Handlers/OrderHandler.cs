@@ -67,6 +67,14 @@ public class OrderHandler : ICarterModule
         orderRoutes.MapPatch("/{orderId:int}/uncompleted", MarkOrderUncompleted)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.KitchenChief));
+
+        orderRoutes.MapPatch("/{orderId:int}/mark-delayed", MarkOrderDelayed)
+            .RequireAuthorization(policy => policy.RequireRole(
+                Roles.KitchenChief));
+
+        orderRoutes.MapDelete("/{orderId:int}/cancel", CancelOrder)
+            .RequireAuthorization(policy => policy.RequireRole(
+                Roles.KitchenChief));
     }
 
     private static async Task<IResult> CreateBranchOrder(
@@ -125,13 +133,14 @@ public class OrderHandler : ICarterModule
         IOrderService orderService,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] string? orderBy = null)
+        [FromQuery] string? orderBy = null,
+        [FromQuery] bool? isDelayed = null)
     {
         try
         {
             var (userId, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
             return Results.Ok(await orderService.GetOrdersAsync(
-                branchId, userId, userRole, userBranchId, OrderStatuses.Ready, page, pageSize, orderBy));
+                branchId, userId, userRole, userBranchId, OrderStatuses.Ready, page, pageSize, orderBy, isDelayed));
         }
         catch (ServiceException ex)
         {
@@ -164,7 +173,8 @@ public class OrderHandler : ICarterModule
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? status = null,
-        [FromQuery] string? orderBy = null)
+        [FromQuery] string? orderBy = null,
+        [FromQuery] bool? isDelayed = null)
     {
         try
         {
@@ -176,7 +186,7 @@ public class OrderHandler : ICarterModule
                 _ => status
             };
             return Results.Ok(await orderService.GetOrdersAsync(
-                branchId, userId, userRole, userBranchId, effectiveStatus, page, pageSize, orderBy));
+                branchId, userId, userRole, userBranchId, effectiveStatus, page, pageSize, orderBy, isDelayed));
         }
         catch (ServiceException ex)
         {
@@ -248,6 +258,40 @@ public class OrderHandler : ICarterModule
             var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
             return Results.Ok(await orderService.MarkOrderUncompletedAsync(
                 orderId, userRole, userBranchId));
+        }
+        catch (ServiceException ex)
+        {
+            return MapOrderError(ex);
+        }
+    }
+
+    private static async Task<IResult> MarkOrderDelayed(
+        int orderId,
+        ClaimsPrincipal claimsPrincipal,
+        IOrderService orderService)
+    {
+        try
+        {
+            var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            return Results.Ok(await orderService.MarkOrderDelayedAsync(
+                orderId, userRole, userBranchId));
+        }
+        catch (ServiceException ex)
+        {
+            return MapOrderError(ex);
+        }
+    }
+
+    private static async Task<IResult> CancelOrder(
+        int orderId,
+        ClaimsPrincipal claimsPrincipal,
+        IOrderService orderService)
+    {
+        try
+        {
+            var (_, userRole, userBranchId) = ExtractUserContext(claimsPrincipal);
+            await orderService.CancelOrderAsync(orderId, userRole, userBranchId);
+            return Results.NoContent();
         }
         catch (ServiceException ex)
         {

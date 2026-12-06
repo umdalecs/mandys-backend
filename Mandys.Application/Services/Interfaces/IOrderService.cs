@@ -26,7 +26,8 @@ public interface IOrderService
         string? status,
         int page,
         int pageSize,
-        string? orderBy);
+        string? orderBy,
+        bool? isDelayed = null);
 
     Task<OrderResponse> GetOrderByIdAsync(
         int? branchId,
@@ -41,6 +42,16 @@ public interface IOrderService
         int? userBranchId);
 
     Task<OrderResponse> MarkOrderUncompletedAsync(
+        int orderId,
+        string userRole,
+        int? userBranchId);
+
+    Task<OrderResponse> MarkOrderDelayedAsync(
+        int orderId,
+        string userRole,
+        int? userBranchId);
+
+    Task CancelOrderAsync(
         int orderId,
         string userRole,
         int? userBranchId);

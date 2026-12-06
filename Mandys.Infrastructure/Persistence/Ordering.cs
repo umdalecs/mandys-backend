@@ -107,6 +107,7 @@ internal enum OrderSortField
 {
     Id,
     Status,
+    IsDelayed,
     CompletedAt,
     SubtotalAmount,
     PointsSpent,
@@ -267,6 +268,7 @@ internal static class SortSelectors
         field switch
         {
             OrderSortField.Status => o => o.Status,
+            OrderSortField.IsDelayed => o => o.IsDelayed,
             OrderSortField.CompletedAt => o => o.CompletedAt ?? DateTime.MinValue,
             OrderSortField.SubtotalAmount => o => o.SubtotalAmount,
             OrderSortField.PointsSpent => o => o.PointsSpent,

@@ -263,7 +263,8 @@ public class OrderService(
         string? status,
         int page,
         int pageSize,
-        string? orderBy)
+        string? orderBy,
+        bool? isDelayed = null)
     {
         if (branchId.HasValue)
         {
@@ -312,7 +313,8 @@ public class OrderService(
             pageSize,
             orderBy,
             createdAtMax,
-            includeCompletedSince);
+            includeCompletedSince,
+            isDelayed: isDelayed);
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
@@ -406,6 +408,51 @@ public class OrderService(
 
         await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(order.Branch.Id);
         return order.ToResponse();
+    }
+
+    public async Task<OrderResponse> MarkOrderDelayedAsync(
+        int orderId,
+        string userRole,
+        int? userBranchId)
+    {
+        var order = await LoadKitchenChiefOrderAsync(orderId, userRole, userBranchId);
+
+        if (order.Status != OrderStatuses.InPreparation)
+        {
+            throw ServiceException.Conflict("Solo los pedidos en preparación pueden marcarse como atrasados.");
+        }
+
+        if (order.IsDelayed)
+        {
+            throw ServiceException.Conflict("El pedido ya se encuentra marcado como atrasado.");
+        }
+
+        order.MarkAsDelayed();
+        await orders.UpdateAsync(order);
+
+        await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(order.Branch.Id);
+        return order.ToResponse();
+    }
+
+    public async Task CancelOrderAsync(
+        int orderId,
+        string userRole,
+        int? userBranchId)
+    {
+        var order = await LoadKitchenChiefOrderAsync(orderId, userRole, userBranchId);
+
+        if (order.Status != OrderStatuses.InPreparation)
+        {
+            throw ServiceException.Conflict("Solo los pedidos en preparación pueden cancelarse.");
+        }
+
+        var removed = await orders.RemoveAsync(order.Id);
+        if (!removed)
+        {
+            throw ServiceException.NotFound($"No se encontró el pedido con ID '{orderId}'.");
+        }
+
+        await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(order.Branch.Id);
     }
 
     private async Task<Order> LoadKitchenChiefOrderAsync(int orderId, string userRole, int? userBranchId)

@@ -31,7 +31,10 @@ public interface IOrderRepository
         DateTime? createdAtMax = null,
         DateTime? includeCompletedSince = null,
         int? paidByCashRegisterUserId = null,
-        DateTime? paidAtMax = null);
+        DateTime? paidAtMax = null,
+        bool? isDelayed = null);
 
     Task UpdateAsync(Order order);
+
+    Task<bool> RemoveAsync(int id);
 }

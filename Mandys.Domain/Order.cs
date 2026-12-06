@@ -25,6 +25,7 @@ public class Order
     public User CreatedByUser { get; private set; }
     public User? Customer { get; private set; }
     public string Status { get; private set; }
+    public bool IsDelayed { get; private set; }
     public DateTime? CompletedAt { get; private set; }
     public decimal SubtotalAmount { get; private set; }
     public decimal DiscountPercentage { get; private set; }
@@ -57,7 +58,8 @@ public class Order
         decimal? amountPaid = null,
         decimal? changeAmount = null,
         decimal discountPercentage = 0m,
-        decimal? discountAmount = null)
+        decimal? discountAmount = null,
+        bool isDelayed = false)
     {
         ArgumentNullException.ThrowIfNull(branch);
         ArgumentNullException.ThrowIfNull(createdByUser);
@@ -200,6 +202,7 @@ public class Order
         CreatedByUser = createdByUser;
         Customer = customer;
         Status = normalizedStatus;
+        IsDelayed = isDelayed;
         CompletedAt = normalizedStatus == OrderStatuses.Ready ? completedAt : null;
         Products = productList;
         Dishes = dishList;
@@ -243,6 +246,16 @@ public class Order
         ChangeAmount = Math.Round(normalizedAmountPaid - TotalAmount, 2, MidpointRounding.AwayFromZero);
         PointsEarned = Math.Round(pointsEarned, 2, MidpointRounding.AwayFromZero);
         Status = OrderStatuses.InPreparation;
+    }
+
+    public void MarkAsDelayed()
+    {
+        if (Status != OrderStatuses.InPreparation)
+        {
+            throw new InvalidOperationException("Only orders in preparation can be marked as delayed.");
+        }
+
+        IsDelayed = true;
     }
 
     public void MarkAsCompleted(DateTime? now = null)

@@ -23,7 +23,8 @@ internal static class OrderMapper
             record.CashRegisterTransaction?.AmountPaid,
             record.CashRegisterTransaction?.ChangeAmount,
             record.DiscountPercentage,
-            record.DiscountAmount);
+            record.DiscountAmount,
+            record.IsDelayed);
 
     internal static OrderRecord ToRecord(this Order order) =>
         new()
@@ -32,6 +33,7 @@ internal static class OrderMapper
             CreatedByUserId = order.CreatedByUser.ID,
             CustomerId = order.Customer?.ID,
             Status = order.Status,
+            IsDelayed = order.IsDelayed,
             CompletedAt = order.CompletedAt,
             SubtotalAmount = order.SubtotalAmount,
             DiscountPercentage = order.DiscountPercentage,
