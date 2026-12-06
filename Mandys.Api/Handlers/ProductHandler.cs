@@ -29,27 +29,33 @@ public class ProductHandler : ICarterModule
         productRoutes.MapGet("/{id:int}", GetProductById)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
-                Roles.WarehouseChief));
+                Roles.CentralWarehouseChief,
+                Roles.WarehouseChief,
+                Roles.OpChief));
 
         productRoutes.MapPost("", CreateProduct)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
+                Roles.CentralWarehouseChief,
                 Roles.WarehouseChief));
 
         productRoutes.MapPut("/{id:int}", UpdateProduct)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
+                Roles.CentralWarehouseChief,
                 Roles.WarehouseChief));
 
         productRoutes.MapPut("/{id:int}/image", UpdateProductImage)
             .DisableAntiforgery()
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
+                Roles.CentralWarehouseChief,
                 Roles.WarehouseChief));
 
         productRoutes.MapDelete("/{id:int}", DeleteProduct)
             .RequireAuthorization(policy => policy.RequireRole(
                 Roles.Administrator,
+                Roles.CentralWarehouseChief,
                 Roles.WarehouseChief));
     }
 
