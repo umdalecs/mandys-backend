@@ -18,7 +18,7 @@ public static class OrderStatuses
 
 public class Order
 {
-    public const int UncompleteWindowMinutes = 5;
+    public const int DefaultUncompleteWindowMinutes = 5;
 
     public int Id { get; private set; }
     public Branch Branch { get; private set; }
@@ -269,18 +269,25 @@ public class Order
         CompletedAt = now ?? DateTime.UtcNow;
     }
 
-    public void MarkAsUncompleted(DateTime? now = null)
+    public void MarkAsUncompleted(DateTime? now = null, int uncompleteWindowMinutes = DefaultUncompleteWindowMinutes)
     {
         if (Status != OrderStatuses.Ready)
         {
             throw new InvalidOperationException("Order is already in preparation.");
         }
 
+        if (uncompleteWindowMinutes < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(uncompleteWindowMinutes),
+                "Uncomplete window minutes cannot be negative.");
+        }
+
         var current = now ?? DateTime.UtcNow;
-        if (!CompletedAt.HasValue || current - CompletedAt.Value > TimeSpan.FromMinutes(UncompleteWindowMinutes))
+        if (!CompletedAt.HasValue || current - CompletedAt.Value > TimeSpan.FromMinutes(uncompleteWindowMinutes))
         {
             throw new InvalidOperationException(
-                $"Order can only be reverted within {UncompleteWindowMinutes} minutes of completion.");
+                $"Order can only be reverted within {uncompleteWindowMinutes} minutes of completion.");
         }
 
         Status = OrderStatuses.InPreparation;

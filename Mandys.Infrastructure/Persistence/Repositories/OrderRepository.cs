@@ -286,10 +286,9 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
         int page,
         int pageSize,
         string? orderBy,
-        DateTime? createdAtMax = null,
+        DateTime? completedAtMax = null,
         DateTime? includeCompletedSince = null,
         int? paidByCashRegisterUserId = null,
-        DateTime? paidAtMax = null,
         bool? isDelayed = null)
     {
         var query = BuildDetailQuery();
@@ -304,9 +303,11 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
             query = query.Where(o => o.IsDelayed == isDelayed.Value);
         }
 
-        if (createdAtMax.HasValue)
+        if (completedAtMax.HasValue)
         {
-            query = query.Where(o => o.CreatedAt <= createdAtMax.Value);
+            query = query.Where(o =>
+                o.CompletedAt != null &&
+                o.CompletedAt <= completedAtMax.Value);
         }
 
         if (createdByUserId.HasValue)
@@ -322,13 +323,6 @@ public class OrderRepository(ApplicationDbContext db) : IOrderRepository
                 o.CashRegisterTransaction != null &&
                 o.CashRegisterTransaction.Type == CashRegisterTransactionTypes.Sale &&
                 o.CashRegisterTransaction.UserId == paidByCashRegisterUserId.Value);
-        }
-
-        if (paidAtMax.HasValue)
-        {
-            query = query.Where(o =>
-                o.CashRegisterTransaction != null &&
-                o.CashRegisterTransaction.CreatedAt <= paidAtMax.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(status) && OrderStatuses.IsValid(status))

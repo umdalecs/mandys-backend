@@ -17,7 +17,8 @@ public class OrderService(
     ICashRegisterReconciliationRepository cashRegisterReconciliations,
     IEmployeeDiscountService employeeDiscountService,
     IKitchenOrderNotifier kitchenOrderNotifier,
-    IOptions<LoyaltyOptions> loyaltyOptions) : IOrderService
+    IOptions<LoyaltyOptions> loyaltyOptions,
+    IOptions<OrderOptions> orderOptions) : IOrderService
 {
     public async Task<OrderResponse> CreateOrderAsync(
         int branchId,
@@ -287,22 +288,26 @@ public class OrderService(
         if (pageSize < 1) pageSize = 20;
         if (pageSize > 100) pageSize = 100;
 
-        DateTime? createdAtMax = null;
+        var uncompleteWindowMinutes = GetUncompleteWindowMinutes();
+
+        DateTime? completedAtMax = null;
         if (string.Equals(userRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase) &&
             scopedBranchId.HasValue)
         {
-            createdAtMax = await cashRegisterReconciliations.GetLatestReconciliationAtByBranchAsync(scopedBranchId.Value);
-            if (!createdAtMax.HasValue)
+            var lastReconciliationAt = await cashRegisterReconciliations.GetLatestReconciliationAtByBranchAsync(scopedBranchId.Value);
+            if (!lastReconciliationAt.HasValue)
             {
                 return new PagedOrdersResponse(0, page, pageSize, 0, []);
             }
+
+            completedAtMax = lastReconciliationAt.Value.AddMinutes(-uncompleteWindowMinutes);
         }
 
         DateTime? includeCompletedSince = null;
         if (string.Equals(userRole, Roles.KitchenChief, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(status, OrderStatuses.InPreparation, StringComparison.OrdinalIgnoreCase))
         {
-            includeCompletedSince = DateTime.UtcNow.AddMinutes(-Order.UncompleteWindowMinutes);
+            includeCompletedSince = DateTime.UtcNow.AddMinutes(-uncompleteWindowMinutes);
         }
 
         var (totalCount, items) = await orders.SearchAsync(
@@ -312,7 +317,7 @@ public class OrderService(
             page,
             pageSize,
             orderBy,
-            createdAtMax,
+            completedAtMax,
             includeCompletedSince,
             isDelayed: isDelayed);
 
@@ -355,7 +360,15 @@ public class OrderService(
             var lastReconciliationAt = await cashRegisterReconciliations
                 .GetLatestReconciliationAtByBranchAsync(order.Branch.Id);
 
-            if (!lastReconciliationAt.HasValue || order.CreatedAt > lastReconciliationAt.Value)
+            if (!lastReconciliationAt.HasValue)
+            {
+                throw ServiceException.NotFound($"No se encontró el pedido con ID '{orderId}'.");
+            }
+
+            var reconciliationCutoff = lastReconciliationAt.Value.AddMinutes(-GetUncompleteWindowMinutes());
+            if (order.Status != OrderStatuses.Ready ||
+                !order.CompletedAt.HasValue ||
+                order.CompletedAt.Value > reconciliationCutoff)
             {
                 throw ServiceException.NotFound($"No se encontró el pedido con ID '{orderId}'.");
             }
@@ -395,15 +408,16 @@ public class OrderService(
             throw ServiceException.Conflict("El pedido ya se encuentra en estado 'en preparación'.");
         }
 
+        var uncompleteWindowMinutes = GetUncompleteWindowMinutes();
         var now = DateTime.UtcNow;
         if (!order.CompletedAt.HasValue ||
-            now - order.CompletedAt.Value > TimeSpan.FromMinutes(Order.UncompleteWindowMinutes))
+            now - order.CompletedAt.Value > TimeSpan.FromMinutes(uncompleteWindowMinutes))
         {
             throw ServiceException.Conflict(
-                $"Solo se puede revertir un pedido durante los {Order.UncompleteWindowMinutes} minutos posteriores a marcarlo como preparado.");
+                $"Solo se puede revertir un pedido durante los {uncompleteWindowMinutes} minutos posteriores a marcarlo como preparado.");
         }
 
-        order.MarkAsUncompleted(now);
+        order.MarkAsUncompleted(now, uncompleteWindowMinutes);
         await orders.UpdateAsync(order);
 
         await kitchenOrderNotifier.NotifyOrdersUpdatedAsync(order.Branch.Id);
@@ -476,6 +490,18 @@ public class OrderService(
         }
 
         return order;
+    }
+
+    private int GetUncompleteWindowMinutes()
+    {
+        var minutes = orderOptions.Value.UncompleteWindowMinutes;
+        if (minutes < 0)
+        {
+            throw ServiceException.BadRequest(
+                "El tiempo de gracia configurado para revertir pedidos no puede ser negativo.");
+        }
+
+        return minutes;
     }
 
     private static (decimal AmountPaid, decimal ChangeAmount) ResolveCashPayment(

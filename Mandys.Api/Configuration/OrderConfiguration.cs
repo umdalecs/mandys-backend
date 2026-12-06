@@ -14,6 +14,7 @@ public static class OrderConfiguration
     public static void ConfigureOrders(this WebApplicationBuilder wab)
     {
         wab.Services.Configure<LoyaltyOptions>(wab.Configuration.GetSection(LoyaltyOptions.SectionName));
+        wab.Services.Configure<OrderOptions>(wab.Configuration.GetSection(OrderOptions.SectionName));
 
         wab.Services.AddSignalR();
         wab.Services.AddScoped<IKitchenOrderNotifier, SignalRKitchenOrderNotifier>();

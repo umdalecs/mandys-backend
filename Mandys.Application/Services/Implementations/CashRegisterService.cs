@@ -11,7 +11,8 @@ public class CashRegisterService(
     IOrderRepository orders,
     IBranchRepository branches,
     IUserRepository users,
-    IOptions<CashRegisterOptions> cashRegisterOptions) : ICashRegisterService
+    IOptions<CashRegisterOptions> cashRegisterOptions,
+    IOptions<OrderOptions> orderOptions) : ICashRegisterService
 {
     public async Task<IReadOnlyList<CashRegisterResponse>> GetBranchCashRegistersAsync(
         int branchId,
@@ -74,8 +75,14 @@ public class CashRegisterService(
             throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
         }
 
+        var uncompleteWindow = GetUncompleteWindow();
+        var eligibleCompletedAtMax = DateTime.UtcNow - uncompleteWindow;
         var (unreconciledOrdersCount, lastReconciliationAt) =
-            await cashRegisterReconciliations.GetUnreconciledStatusAsync(branchId, userId);
+            await cashRegisterReconciliations.GetUnreconciledStatusAsync(
+                branchId,
+                userId,
+                eligibleCompletedAtMax,
+                uncompleteWindow);
 
         return new CashRegisterReconciliationStatusResponse(
             branchId,
@@ -135,25 +142,29 @@ public class CashRegisterService(
         if (pageSize < 1) pageSize = 20;
         if (pageSize > 100) pageSize = 100;
 
-        DateTime? paidAtMax = null;
+        var effectiveStatus = status;
+        DateTime? completedAtMax = null;
         if (string.Equals(requesterRole, Roles.BranchChief, StringComparison.OrdinalIgnoreCase))
         {
-            paidAtMax = await cashRegisterReconciliations.GetLatestReconciliationAtAsync(branchId, userId);
-            if (!paidAtMax.HasValue)
+            var lastReconciliationAt = await cashRegisterReconciliations.GetLatestReconciliationAtAsync(branchId, userId);
+            if (!lastReconciliationAt.HasValue)
             {
                 return new PagedOrdersResponse(0, page, pageSize, 0, []);
             }
+
+            completedAtMax = lastReconciliationAt.Value - GetUncompleteWindow();
+            effectiveStatus = OrderStatuses.Ready;
         }
 
         var (totalCount, items) = await orders.SearchAsync(
             branchId: branchId,
             createdByUserId: null,
-            status: status,
+            status: effectiveStatus,
             page: page,
             pageSize: pageSize,
             orderBy: orderBy,
-            paidByCashRegisterUserId: userId,
-            paidAtMax: paidAtMax);
+            completedAtMax: completedAtMax,
+            paidByCashRegisterUserId: userId);
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
@@ -203,8 +214,14 @@ public class CashRegisterService(
             throw ServiceException.BadRequest($"El cajero con ID '{userId}' no pertenece a la sucursal con ID '{branchId}'.");
         }
 
+        var uncompleteWindow = GetUncompleteWindow();
+        var eligibleCompletedAtMax = DateTime.UtcNow - uncompleteWindow;
         var (unreconciledOrdersCount, unreconciledAmount) =
-            await cashRegisterReconciliations.GetUnreconciledSummaryAsync(branchId, userId);
+            await cashRegisterReconciliations.GetUnreconciledSummaryAsync(
+                branchId,
+                userId,
+                eligibleCompletedAtMax,
+                uncompleteWindow);
 
         if (unreconciledOrdersCount == 0)
         {
@@ -297,6 +314,18 @@ public class CashRegisterService(
             adjustmentTransaction);
 
         return updated.ToResponse();
+    }
+
+    private TimeSpan GetUncompleteWindow()
+    {
+        var minutes = orderOptions.Value.UncompleteWindowMinutes;
+        if (minutes < 0)
+        {
+            throw ServiceException.BadRequest(
+                "El tiempo de gracia configurado para revertir pedidos no puede ser negativo.");
+        }
+
+        return TimeSpan.FromMinutes(minutes);
     }
 
     private static void EnsureReconciliationAccess(

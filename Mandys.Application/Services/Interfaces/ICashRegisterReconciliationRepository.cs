@@ -4,9 +4,17 @@ namespace Mandys.Application.Services.Interfaces;
 
 public interface ICashRegisterReconciliationRepository
 {
-    Task<(int UnreconciledOrdersCount, decimal UnreconciledAmount)> GetUnreconciledSummaryAsync(int branchId, int userId);
+    Task<(int UnreconciledOrdersCount, decimal UnreconciledAmount)> GetUnreconciledSummaryAsync(
+        int branchId,
+        int userId,
+        DateTime eligibleCompletedAtMax,
+        TimeSpan uncompleteWindow);
 
-    Task<(int UnreconciledOrdersCount, DateTime? LastReconciliationAt)> GetUnreconciledStatusAsync(int branchId, int userId);
+    Task<(int UnreconciledOrdersCount, DateTime? LastReconciliationAt)> GetUnreconciledStatusAsync(
+        int branchId,
+        int userId,
+        DateTime eligibleCompletedAtMax,
+        TimeSpan uncompleteWindow);
 
     Task<CashRegisterReconciliation?> GetByIdAsync(int id);
 

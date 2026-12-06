@@ -9,10 +9,19 @@ namespace Mandys.Infrastructure.Persistence.Repositories;
 
 public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICashRegisterReconciliationRepository
 {
-    public async Task<(int UnreconciledOrdersCount, decimal UnreconciledAmount)> GetUnreconciledSummaryAsync(int branchId, int userId)
+    public async Task<(int UnreconciledOrdersCount, decimal UnreconciledAmount)> GetUnreconciledSummaryAsync(
+        int branchId,
+        int userId,
+        DateTime eligibleCompletedAtMax,
+        TimeSpan uncompleteWindow)
     {
         var lastReconciliationAt = await GetLatestReconciliationAtAsync(branchId, userId);
-        var query = BuildUnreconciledSalesQuery(branchId, userId, lastReconciliationAt);
+        var query = BuildUnreconciledSalesQuery(
+            branchId,
+            userId,
+            lastReconciliationAt,
+            eligibleCompletedAtMax,
+            uncompleteWindow);
 
         var count = await query.CountAsync();
         if (count == 0)
@@ -24,10 +33,19 @@ public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICa
         return (count, Math.Round(total ?? 0m, 2, MidpointRounding.AwayFromZero));
     }
 
-    public async Task<(int UnreconciledOrdersCount, DateTime? LastReconciliationAt)> GetUnreconciledStatusAsync(int branchId, int userId)
+    public async Task<(int UnreconciledOrdersCount, DateTime? LastReconciliationAt)> GetUnreconciledStatusAsync(
+        int branchId,
+        int userId,
+        DateTime eligibleCompletedAtMax,
+        TimeSpan uncompleteWindow)
     {
         var lastReconciliationAt = await GetLatestReconciliationAtAsync(branchId, userId);
-        var count = await BuildUnreconciledSalesQuery(branchId, userId, lastReconciliationAt).CountAsync();
+        var count = await BuildUnreconciledSalesQuery(
+            branchId,
+            userId,
+            lastReconciliationAt,
+            eligibleCompletedAtMax,
+            uncompleteWindow).CountAsync();
 
         return (count, lastReconciliationAt);
     }
@@ -101,7 +119,9 @@ public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICa
     private IQueryable<CashRegisterTransactionRecord> BuildUnreconciledSalesQuery(
         int branchId,
         int userId,
-        DateTime? lastReconciliationAt)
+        DateTime? lastReconciliationAt,
+        DateTime eligibleCompletedAtMax,
+        TimeSpan uncompleteWindow)
     {
         var query = db.CashRegisterTransactions
             .AsNoTracking()
@@ -109,11 +129,16 @@ public class CashRegisterReconciliationRepository(ApplicationDbContext db) : ICa
                 t.BranchId == branchId &&
                 t.UserId == userId &&
                 t.Type == CashRegisterTransactionTypes.Sale &&
-                t.OrderId != null);
+                t.OrderId != null &&
+                t.Order != null &&
+                t.Order.Status == OrderStatuses.Ready &&
+                t.Order.CompletedAt != null &&
+                t.Order.CompletedAt <= eligibleCompletedAtMax);
 
         if (lastReconciliationAt.HasValue)
         {
-            query = query.Where(t => t.CreatedAt > lastReconciliationAt.Value);
+            var previousCutoff = lastReconciliationAt.Value - uncompleteWindow;
+            query = query.Where(t => t.Order!.CompletedAt > previousCutoff);
         }
 
         return query;

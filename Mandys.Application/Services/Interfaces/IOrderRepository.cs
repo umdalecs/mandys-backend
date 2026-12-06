@@ -28,10 +28,9 @@ public interface IOrderRepository
         int page,
         int pageSize,
         string? orderBy,
-        DateTime? createdAtMax = null,
+        DateTime? completedAtMax = null,
         DateTime? includeCompletedSince = null,
         int? paidByCashRegisterUserId = null,
-        DateTime? paidAtMax = null,
         bool? isDelayed = null);
 
     Task UpdateAsync(Order order);
